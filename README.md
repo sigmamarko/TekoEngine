@@ -66,9 +66,9 @@ and `perft N` counts move paths.
 | `DrawPull` | 50 | Strength (%) of the draw-aware evaluation |
 | `OwnKingSafety` | 125 | Weight (%) of danger to the engine's own king |
 | `OppThreats` / `OppPassers` / `OppMobility` | 120 / 115 / 110 | Weight (%) of the opponent's threats, passed pawns and mobility |
-| `ParanoidSearch` | true | No pruning of the opponent's attacking tries near our king |
+| `ParanoidSearch` | false | No pruning of the opponent's attacking tries near our king (costs speed; off by default) |
 | `MateThreatExtension` | true | Extend when a null move reveals a mate threat |
-| `QSearchChecks` | true | Quiet checks at the first quiescence ply |
+| `QSearchChecks` | false | Quiet checks at the first quiescence ply (costs speed; off by default) |
 | `PanicTime` | true | Spend more time when the score drops |
 
 To make the engine play for a win more often, lower `DrawValue` (0 is

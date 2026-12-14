@@ -27,9 +27,12 @@ struct DefenseConfig {
     int oppPassers = 115;     // opponent's passed pawns
     int oppMobility = 110;    // opponent's piece mobility (restraint)
 
-    bool paranoid = true;       // no pruning of the opponent's attacking tries near our king
+    // Paranoid search and quiescence checks are available but off by default:
+    // measured at real time controls they slow the search more than they help
+    // (docs/RESULTS.md).
+    bool paranoid = false;      // no pruning of the opponent's attacking tries near our king
     bool mateThreatExt = true;  // extend when a null move reveals a mate threat
-    bool qsearchChecks = true;  // quiet checks at the first quiescence ply
+    bool qsearchChecks = false; // quiet checks at the first quiescence ply
     bool panicTime = true;      // more time when the score drops
 
     // Effective values (neutral when the master switch is off)
