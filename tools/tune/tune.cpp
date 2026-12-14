@@ -262,9 +262,28 @@ int main(int argc, char* argv[]) {
         else lo = m1;
     }
     double K = (lo + hi) / 2;
+
+    // The score labels (e.g. Stockfish centipawns) have their own scale: fit
+    // a separate K so that both are converted to win probabilities.
+    auto labelLoss = [&](double k) {
+        double s = 0;
+        for (size_t i = 0; i < nTrain; ++i) {
+            double d = sigmoid(Entries[i].scoreLabel, k) - Entries[i].result;
+            s += d * d;
+        }
+        return s;
+    };
+    lo = 0.1, hi = 5.0;
+    for (int it = 0; it < 50; ++it) {
+        double m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+        if (labelLoss(m1) < labelLoss(m2)) hi = m2;
+        else lo = m1;
+    }
+    double KLabel = (lo + hi) / 2;
     for (auto& e : Entries)
-        e.target = float(resultWeight * e.result + (1 - resultWeight) * sigmoid(e.scoreLabel, K));
-    std::cout << std::fixed << std::setprecision(6) << "K = " << K << ", train " << nTrain << ", valid " << nValid
+        e.target = float(resultWeight * e.result + (1 - resultWeight) * sigmoid(e.scoreLabel, KLabel));
+    std::cout << std::fixed << std::setprecision(6) << "K = " << K << ", K(label) = " << KLabel << ", train " << nTrain
+              << ", valid " << nValid
               << "\ninitial loss: train " << total_loss(K, 0, nTrain, true, threads) << "  valid "
               << total_loss(K, nTrain, Entries.size(), true, threads) << "  (results only "
               << total_loss(K, nTrain, Entries.size(), false, threads) << ")\n";

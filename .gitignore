@@ -10,9 +10,9 @@ __pycache__/
 .pytest_cache/
 
 # Downloaded third-party assets (books, tablebases) and large generated data
-assets/
-data/
-runs/
+/assets/
+/data/
+/runs/
 
 # Editors
 .vscode/

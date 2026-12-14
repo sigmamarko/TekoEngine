@@ -101,7 +101,7 @@ def load_openings(path: str) -> list:
         with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 fields = line.strip().split()
-                if len(fields) < 4:
+                if len(fields) < 4 or fields[0].startswith("#"):
                     continue
                 if len(fields) >= 6 and fields[4].isdigit() and fields[5].isdigit():
                     fen = " ".join(fields[:6])
