@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTEKO_NATIVE=OFF -DTEKO_PYTHON=$(which python)
+      - name: Build
+        run: cmake --build build -j
+      - name: Bench signature
+        run: ./build/teko bench | tail -3
+      - name: Tests (unit, perft, python)
+        env:
+          TEKO_FUZZ_POSITIONS: "20000"
+        run: ctest --test-dir build --output-on-failure -LE slow
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (ASan + UBSan, debug assertions on)
+        run: cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DTEKO_NATIVE=OFF -DTEKO_SANITIZE=ON
+      - name: Build
+        run: cmake --build build-san -j
+      - name: Unit tests under sanitizers
+        run: ./build-san/teko_tests --skip-slow
+      - name: Search smoke test under sanitizers
+        run: ./build-san/teko bench 6 | tail -3
