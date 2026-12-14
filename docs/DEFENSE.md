@@ -47,6 +47,25 @@ draw-aware evaluation, symmetric weights, no paranoid rules, no mate-threat
 extension, no quiescence checks, no panic time. The book and tablebases are
 separate options.
 
+### What the measurements changed
+
+The first version had every feature on, and testing showed that it lost
+*more* often than its neutral twin (−33 Elo head to head). The reason was
+speed: paranoid search and quiescence checks made the search about 30% slower
+to the same depth. At a fixed time, that costs more depth than it buys
+safety.
+
+With those two features switched off, defending the worse side of
+unbalanced openings against a stronger Stockfish:
+
+* the default configuration survived 50% of games against the neutral twin's
+  39%, cutting the loss rate by 11 percentage points [−20, −2];
+* switching on paranoid search and quiescence checks again lowered survival
+  to 44.5%.
+
+Both remain available as options, for example for analysis with long
+thinking times. All numbers are in [RESULTS.md](RESULTS.md).
+
 ### Drawishness D
 
 D (0 to 1) combines:

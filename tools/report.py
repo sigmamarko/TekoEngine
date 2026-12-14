@@ -42,12 +42,18 @@ def paired(a, b, key):
     return m, m - 1.96 * se, m + 1.96 * se, len(d)
 
 
-def row(name, s):
+def row(name, s, games=None):
+    # Errors of the tested engine are recomputed from the games: older runs
+    # counted the opponent's time forfeits too.
+    errs = s["errors"]
+    if games is not None:
+        bad = ("time forfeit", "illegal move", "engine error")
+        errs = sum(1 for g in games if g["termination"] in bad and g["score_first"] == 0)
     return (f"| {name} | {s['games']} | +{s['wins']} ={s['draws']} -{s['losses']} | {pct(s['score'])} | "
-            f"{pct(s['loss_rate'])} {ci(s['loss_rate_ci95'])} | {pct(s['survival_rate'])} | {elo(s)} | {s['errors']} |")
+            f"{pct(s['loss_rate'])} {ci(s['loss_rate_ci95'])} | {pct(s['survival_rate'])} | {elo(s)} | {errs} |")
 
 
-HEADER = ("| Run | Games | W/D/L | Score | Loss rate [95% CI] | Survival | Elo diff [95% CI] | Errors |\n"
+HEADER = ("| Run | Games | W/D/L | Score | Loss rate [95% CI] | Survival | Elo diff [95% CI] | Teko errors |\n"
           "|---|---|---|---|---|---|---|---|")
 
 
@@ -57,14 +63,16 @@ def main(d):
     if ladders:
         out += ["### Strength against Stockfish 16 (limited strength)", "", HEADER]
         for p in ladders:
-            s = load(p)["summary"]
-            out.append(row(f"vs {s['opponent']}", s))
+            r = load(p)
+            s = r["summary"]
+            out.append(row(f"vs {s['opponent']}", s, r["games"]))
         out.append("")
     for stage, title in [("h2h", "Defensive vs neutral twin, head to head (balanced openings)")]:
         p = os.path.join(d, f"{stage}.json")
         if os.path.exists(p):
-            s = load(p)["summary"]
-            out += [f"### {title}", "", HEADER, row(f"{s['engine']} vs {s['opponent']}", s), ""]
+            r = load(p)
+            s = r["summary"]
+            out += [f"### {title}", "", HEADER, row(f"{s['engine']} vs {s['opponent']}", s, r["games"]), ""]
     for stage, title in [("balanced", "Balanced openings against a stronger opponent"),
                          ("uho", "Survival from the worse side of UHO openings"),
                          ("endgame", "Survival in worse endgames"),
@@ -78,7 +86,7 @@ def main(d):
             r = load(p)
             runs[os.path.basename(p)[len(stage) + 1:-5]] = r
             s = r["summary"]
-            out.append(row(f"{s['engine']} vs {s['opponent']}", s))
+            out.append(row(f"{s['engine']} vs {s['opponent']}", s, r["games"]))
         out.append("")
         base = runs.get("DEF") or runs.get("full")
         for name, r in runs.items():

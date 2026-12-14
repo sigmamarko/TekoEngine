@@ -187,7 +187,9 @@ def summarize(records: list[dict], first: str, mode: str) -> dict:
     for r in records:
         terminations[r["termination"]] = terminations.get(r["termination"], 0) + 1
     out["terminations"] = terminations
-    out["errors"] = sum(1 for r in records if r["termination"] in ("time forfeit", "illegal move", "engine error"))
+    bad = ("time forfeit", "illegal move", "engine error")
+    out["errors"] = sum(1 for r in records if r["termination"] in bad and r["score_first"] == 0)
+    out["opponent_errors"] = sum(1 for r in records if r["termination"] in bad and r["score_first"] == 1)
     return out
 
 
@@ -205,7 +207,7 @@ def print_summary(s: dict, opponent: str) -> None:
           f"draws {100 * s['draw_rate']:.1f}%")
     if "pentanomial" in s:
         print(f"  pentanomial (LL, LD, DD/WL, WD, WW): {s['pentanomial']}")
-    print(f"  terminations: {s['terminations']}  errors: {s['errors']}")
+    print(f"  terminations: {s['terminations']}  errors: {s['errors']} (opponent: {s.get('opponent_errors', 0)})")
 
 
 # --------------------------------------------------------------------------

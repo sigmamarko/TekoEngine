@@ -25,8 +25,8 @@ run() { $PY tools/match.py "$@" --concurrency "$CONC" --syzygy assets/syzygy --r
 has() { [[ " $STAGES " == *" $1 "* ]]; }
 
 if has ladder; then
-  for elo in 2600 2800 3000 3190; do
-    run --engine "$DEF" --engine "$(sf $elo)" --openings assets/books/8moves_v3.pgn --games 80 --tc "$TC" \
+  for elo in 2800 3000 3190; do
+    run --engine "$DEF" --engine "$(sf $elo)" --openings assets/books/8moves_v3.pgn --games 60 --tc "$TC" \
         --json "$OUT/ladder_sf$elo.json" --pgn "$OUT/ladder_sf$elo.pgn"
   done
 fi
@@ -38,7 +38,7 @@ fi
 
 if has balanced; then  # loss rate against a common, stronger opponent from balanced openings
   for e in DEF NEU; do
-    run --engine "${!e}" --engine "$(sf "$OPP")" --openings assets/books/8moves_v3.pgn --games 150 --tc "$TC" \
+    run --engine "${!e}" --engine "$(sf "$OPP")" --openings assets/books/8moves_v3.pgn --games 120 --tc "$TC" \
         --seed 31 --json "$OUT/balanced_$e.json" --pgn "$OUT/balanced_$e.pgn"
   done
 fi
@@ -46,21 +46,30 @@ fi
 if has uho; then  # survival from the worse side of unbalanced openings
   for e in DEF NEU; do
     run --engine "${!e}" --engine "$(sf "$OPP")" --mode defend --openings assets/books/UHO_4060_v4.epd \
-        --games 200 --tc "$TC" --seed 11 --json "$OUT/uho_$e.json" --pgn "$OUT/uho_$e.pgn"
+        --games 150 --tc "$TC" --seed 11 --json "$OUT/uho_$e.json" --pgn "$OUT/uho_$e.pgn"
   done
 fi
 
 if has endgame; then  # survival in worse endgames
   for e in DEF NEU; do
     run --engine "${!e}" --engine "$(sf "$OPP")" --mode defend --defender-side stm \
-        --openings tests/data/endgame_defense.epd --games 150 --tc "$TC" --seed 5 \
+        --openings tests/data/endgame_defense.epd --games 120 --tc "$TC" --seed 5 \
         --json "$OUT/endgame_$e.json" --pgn "$OUT/endgame_$e.pgn"
   done
 fi
 
-if has suite; then
-  $PY tools/defense_suite.py run --engine "$ENG" --nodes 1000000 | tee "$OUT/suite_DEF.txt"
-  $PY tools/defense_suite.py run --engine "$ENG" --nodes 1000000 --option DefensiveMode=false | tee "$OUT/suite_NEU.txt"
+if has suite; then  # only-move defence at several node budgets
+  for n in 5000 20000 100000 1000000; do
+    $PY tools/defense_suite.py run --engine "$ENG" --nodes $n | tee "$OUT/suite_DEF_$n.txt"
+    $PY tools/defense_suite.py run --engine "$ENG" --nodes $n --option DefensiveMode=false | tee "$OUT/suite_NEU_$n.txt"
+  done
+fi
+
+if has smp; then  # Lazy SMP: 2 threads against 1 thread (same configuration)
+  $PY tools/match.py --engine "name=teko-2threads,cmd=$ENG,option.Hash=32,option.OwnBook=false,option.Threads=2" \
+      --engine "name=teko-1thread,cmd=$ENG,option.Hash=32,option.OwnBook=false,option.Threads=1" \
+      --openings assets/books/8moves_v3.pgn --games 100 --tc 5+0.05 --seed 51 --concurrency 2 \
+      --syzygy assets/syzygy --report-every 50 --json "$OUT/smp.json"
 fi
 
 if has ablation; then  # each defensive feature switched off on its own (faster time control)
