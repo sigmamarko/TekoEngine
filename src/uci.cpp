@@ -20,6 +20,8 @@
 
 namespace teko {
 
+void datagen(std::istringstream& is);  // datagen.cpp
+
 namespace {
 
 const char* StartFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -300,6 +302,9 @@ bool handle_command(Position& pos, const std::string& line) {
         int depth = 1;
         is >> depth;
         cmd_perft(pos, depth);
+    } else if (token == "datagen") {
+        Threads.wait_for_search_finished();
+        datagen(is);
     } else if (token == "bench") {
         int depth = 11;
         is >> depth;

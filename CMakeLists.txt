@@ -78,6 +78,7 @@ target_link_libraries(teko PRIVATE teko_core)
 if(EXISTS ${CMAKE_SOURCE_DIR}/tools/tune/tune.cpp)
   add_executable(teko-tune ${CMAKE_SOURCE_DIR}/tools/tune/tune.cpp)
   target_link_libraries(teko-tune PRIVATE teko_core)
+  target_compile_options(teko-tune PRIVATE -Wno-deprecated-enum-enum-conversion)
 endif()
 
 # ---------------------------------------------------------------------------

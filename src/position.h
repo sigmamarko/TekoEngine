@@ -127,6 +127,7 @@ class Position {
     // Draws
     bool is_draw(int ply) const;          // 50-move rule and repetition (search semantics)
     bool has_game_cycle_repetition() const { return st().repetition != 0; }
+    bool is_threefold() const { return st().repetition < 0; }  // third occurrence
     bool has_repeated() const;  // any repetition since the last irreversible move
     bool is_insufficient_material() const; // no sequence of legal moves can mate
     bool opposite_bishops() const;
