@@ -64,7 +64,7 @@ configure_file(${CMAKE_SOURCE_DIR}/src/book_data.h.in ${TEKO_GENERATED_DIR}/book
 
 add_library(teko_core STATIC ${TEKO_CORE_SOURCES})
 target_include_directories(teko_core PUBLIC ${CMAKE_SOURCE_DIR}/src ${TEKO_GENERATED_DIR})
-target_compile_options(teko_core PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_compile_options(teko_core PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-enum-enum-conversion)
 target_link_libraries(teko_core PUBLIC Threads::Threads)
 if(TEKO_HAS_FATHOM)
   target_link_libraries(teko_core PUBLIC fathom)
@@ -87,6 +87,7 @@ enable_testing()
 file(GLOB TEKO_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/unit/*.cpp)
 add_executable(teko_tests ${TEKO_TEST_SOURCES})
 target_link_libraries(teko_tests PRIVATE teko_core)
+target_compile_options(teko_tests PRIVATE -Wno-deprecated-enum-enum-conversion)
 
 add_test(NAME unit COMMAND teko_tests --skip-slow)
 add_test(NAME unit_slow COMMAND teko_tests --only-slow)
