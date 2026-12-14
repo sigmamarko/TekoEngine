@@ -8,12 +8,14 @@
 #include <string>
 #include <vector>
 
+#include "book.h"
 #include "defense.h"
 #include "eval.h"
 #include "misc.h"
 #include "movegen.h"
 #include "position.h"
 #include "search.h"
+#include "tb.h"
 #include "tt.h"
 
 namespace teko {
@@ -49,7 +51,7 @@ void add_check(const std::string& name, bool def, std::function<void(const Optio
     std::string v = def ? "true" : "false";
     Options.push_back({name, "check", v, v, 0, 0, std::move(f)});
 }
-[[maybe_unused]] void add_string(const std::string& name, const std::string& def, std::function<void(const Option&)> f) {
+void add_string(const std::string& name, const std::string& def, std::function<void(const Option&)> f) {
     Options.push_back({name, "string", def, def, 0, 0, std::move(f)});
 }
 void add_button(const std::string& name, std::function<void(const Option&)> f) {
@@ -64,6 +66,15 @@ void init_options() {
     add_spin("MoveOverhead", 50, 0, 5000, [](const Option& o) { Threads.moveOverhead = o.as_int(); });
     add_button("Clear Hash", [](const Option&) { TT.clear(); });
     add_check("Ponder", false, [](const Option&) {});
+    add_check("OwnBook", true, [](const Option& o) { Threads.useBook = o.as_bool(); });
+    add_string("BookFile", "", [](const Option& o) {
+        if (o.value.empty()) Book::load_builtin();
+        else if (!Book::load_file(o.value)) sync_println("info string could not load book " + o.value);
+    });
+    add_string("SyzygyPath", "", [](const Option& o) { Tablebases::init(o.value); });
+    add_spin("SyzygyProbeDepth", 1, 1, 100, [](const Option& o) { Threads.tbProbeDepth = o.as_int(); });
+    add_check("Syzygy50MoveRule", true, [](const Option& o) { Threads.tbUseRule50 = o.as_bool(); });
+    add_spin("SyzygyProbeLimit", 7, 0, 7, [](const Option& o) { Threads.tbProbeLimit = o.as_int(); });
 
     // Defensive layer
     add_check("DefensiveMode", def.enabled, [](const Option& o) { Defense.enabled = o.as_bool(); });

@@ -23,8 +23,10 @@
 #include <map>
 #include <sstream>
 
+#include "book.h"
 #include "defense.h"
 #include "movegen.h"
+#include "tb.h"
 
 namespace teko {
 
@@ -193,6 +195,17 @@ void ThreadPool::start_thinking(const Position& pos, const SearchLimits& lim, bo
             std::find(limits.searchmoves.begin(), limits.searchmoves.end(), em.move) != limits.searchmoves.end())
             rootMoves.emplace_back(em.move);
 
+    // Tablebases at the root: keep only the moves that preserve the best
+    // result (and, when lost, resist longest).
+    tbCardinality = std::min(Tablebases::max_cardinality(), tbProbeLimit);
+    rootInTB = false;
+    bool dtzUsed = false;
+    if (tbCardinality && !rootMoves.empty() && pos.count_all() <= tbCardinality &&
+        Tablebases::rank_root_moves(pos, rootMoves, tbUseRule50, dtzUsed)) {
+        rootInTB = true;
+        tbCardinality = 0;
+    }
+
     Color us = pos.side_to_move();
     Key salt = SearchCfg.asymmetric() && us == BLACK ? BlackRootSalt : 0;
     for (SearchThread* th : threads) {
@@ -224,9 +237,23 @@ void SearchThread::main_search() {
             sync_println("info depth 0 score " +
                          Search::score_to_uci(rootPos.checkers() ? -VALUE_MATE : VALUE_DRAW));
     } else {
-        for (SearchThread* th : Threads.threads)
-            if (th != this) th->start_searching();
-        search();
+        // Opening book
+        bool bookMove = false;
+        if (Threads.useBook && !Threads.limits.infinite && Threads.limits.searchmoves.empty()) {
+            Move bm = Book::probe(rootPos);
+            auto it = std::find(rootMoves.begin(), rootMoves.end(), bm);
+            if (bm != MOVE_NONE && it != rootMoves.end()) {
+                std::swap(rootMoves[0], *it);
+                rootMoves[0].score = VALUE_DRAW;
+                bookMove = true;
+                if (!Threads.silent) sync_println("info string book move " + move_to_uci(bm));
+            }
+        }
+        if (!bookMove) {
+            for (SearchThread* th : Threads.threads)
+                if (th != this) th->start_searching();
+            search();
+        }
     }
 
     // In ponder or infinite mode we may not output a move before being told to.
@@ -474,6 +501,36 @@ Value SearchThread::search(Position& pos, Stack* ss, Value alpha, Value beta, in
         (tte.bound & (ttValue >= beta ? BOUND_LOWER : BOUND_UPPER))) {
         if (ttMove && ttValue >= beta && !ttCapture) update_quiet_stats(pos, ss, ttMove, stat_bonus(depth));
         if (pos.rule50_count() < 90) return ttValue;
+    }
+
+    // Tablebase probe (only right after a capture or pawn move: rule50 == 0)
+    if (!rootNode && !excludedMove && Threads.tbCardinality) {
+        int pieces = pos.count_all();
+        if (pieces <= Threads.tbCardinality && (pieces < Threads.tbCardinality || depth >= Threads.tbProbeDepth) &&
+            pos.rule50_count() == 0 && !pos.castling_rights()) {
+            Tablebases::WDLScore wdl;
+            if (Tablebases::probe_wdl(pos, wdl)) {
+                tbHits.store(tbHits.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+                int drawScore = Threads.tbUseRule50 ? 1 : 0;
+                int w = int(wdl);
+                Value value = w < -drawScore ? -VALUE_TB_WIN + ss->ply
+                            : w > drawScore  ? VALUE_TB_WIN - ss->ply
+                                             : draw_value(pos) + 2 * w * drawScore;
+                Bound b = w < -drawScore ? BOUND_UPPER : w > drawScore ? BOUND_LOWER : BOUND_EXACT;
+                if (b == BOUND_EXACT || (b == BOUND_LOWER ? value >= beta : value <= alpha)) {
+                    TT.store(posKey, value_to_tt(value, ss->ply), ss->ttPv, b, std::min(MAX_PLY - 1, depth + 6),
+                             MOVE_NONE, VALUE_NONE);
+                    return value;
+                }
+                if (PvNode) {
+                    if (b == BOUND_LOWER) {
+                        bestValue = value;
+                        alpha = std::max(alpha, bestValue);
+                    } else
+                        maxValue = value;
+                }
+            }
+        }
     }
 
     // Static evaluation

@@ -2,6 +2,7 @@
 #include "engine.h"
 
 #include "bitboard.h"
+#include "book.h"
 #include "endgame.h"
 #include "eval.h"
 #include "position.h"
@@ -19,6 +20,7 @@ void init_engine() {
     Eval::init();
     Endgames::init();
     Search::init();
+    Book::load_builtin();
     TT.resize(16);
     Threads.set(1);
 }

@@ -88,6 +88,7 @@ file(GLOB TEKO_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/unit/*.c
 add_executable(teko_tests ${TEKO_TEST_SOURCES})
 target_link_libraries(teko_tests PRIVATE teko_core)
 target_compile_options(teko_tests PRIVATE -Wno-deprecated-enum-enum-conversion)
+target_compile_definitions(teko_tests PRIVATE TEKO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 add_test(NAME unit COMMAND teko_tests --skip-slow)
 add_test(NAME unit_slow COMMAND teko_tests --only-slow)

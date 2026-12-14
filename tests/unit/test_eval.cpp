@@ -159,3 +159,61 @@ TEST(scale_factors_recognise_drawn_endings) {
     pos.set("8/8/8/4P3/r3K3/8/2k5/7R w - - 0 1");
     CHECK(ev.evaluate(pos) > 60);
 }
+
+#include <fstream>
+
+#include "tb.h"
+
+// Exhaustive comparison of the KPK bitbase with the Syzygy tables.
+SLOW_TEST(kpk_bitbase_matches_syzygy) {
+#ifdef TEKO_HAS_FATHOM
+    std::string path = std::string(TEKO_SOURCE_DIR) + "/assets/syzygy";
+    if (!std::ifstream(path + "/KPvK.rtbw")) {
+        std::cout << "  (skipped: tablebases not downloaded)\n";
+        return;
+    }
+    Tablebases::init(path);
+    int checked = 0, mismatches = 0;
+    for (Square wk = SQ_A1; wk <= SQ_H8; ++wk)
+        for (Square bk = SQ_A1; bk <= SQ_H8; ++bk)
+            for (File pf = FILE_A; pf <= FILE_D; ++pf)
+                for (Rank pr = RANK_2; pr <= RANK_7; ++pr)
+                    for (Color stm : {WHITE, BLACK}) {
+                        Square ps = make_square(pf, pr);
+                        if (wk == bk || wk == ps || bk == ps || distance(wk, bk) <= 1) continue;
+                        char board[64];
+                        for (char& c : board) c = 0;
+                        board[wk] = 'K';
+                        board[bk] = 'k';
+                        board[ps] = 'P';
+                        std::string fen;
+                        for (int r = 7; r >= 0; --r) {
+                            int empty = 0;
+                            for (int f = 0; f < 8; ++f) {
+                                char c = board[r * 8 + f];
+                                if (!c) ++empty;
+                                else {
+                                    if (empty) fen += char('0' + empty);
+                                    empty = 0;
+                                    fen += c;
+                                }
+                            }
+                            if (empty) fen += char('0' + empty);
+                            if (r) fen += '/';
+                        }
+                        fen += stm == WHITE ? " w - - 0 1" : " b - - 0 1";
+                        Position pos;
+                        if (!pos.set(fen) || !MoveList<LEGAL>(pos).size()) continue;
+                        Tablebases::WDLScore wdl;
+                        if (!Tablebases::probe_wdl(pos, wdl)) continue;
+                        bool tbWhiteWins = stm == WHITE ? wdl >= Tablebases::WDLCursedWin : wdl <= Tablebases::WDLBlessedLoss;
+                        bool ours = Endgames::kpk_probe(wk, ps, bk, stm);
+                        ++checked;
+                        if (ours != tbWhiteWins && ++mismatches <= 5)
+                            std::cout << "  mismatch " << fen << " bitbase " << ours << " tb " << tbWhiteWins << "\n";
+                    }
+    Tablebases::init("");
+    CHECK(checked > 150000);
+    CHECK_EQ(mismatches, 0);
+#endif
+}

@@ -164,6 +164,14 @@ class ThreadPool {
     SearchLimits limits;
     bool silent = false;
     int moveOverhead = 50;
+
+    // Opening book and tablebases
+    bool useBook = true;
+    int tbProbeDepth = 1;
+    int tbProbeLimit = 7;
+    bool tbUseRule50 = true;
+    int tbCardinality = 0;  // for the current search
+    bool rootInTB = false;
     std::vector<SearchThread*> threads;
     SearchResult result;
 };

@@ -607,6 +607,13 @@ bool Position::is_draw(int ply) const {
     return st().repetition && st().repetition < ply;
 }
 
+bool Position::has_repeated() const {
+    int end = std::min(st().rule50, st().pliesFromNull);
+    for (int i = 0; i <= end && stIdx - i >= 0; ++i)
+        if (states[stIdx - i].repetition) return true;
+    return false;
+}
+
 bool Position::is_insufficient_material() const {
     if (pieces(PAWN) | pieces(ROOK) | pieces(QUEEN)) return false;
     if (count_all() <= 3) return true;  // KvK, KNvK, KBvK
