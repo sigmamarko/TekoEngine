@@ -5,9 +5,10 @@ defaults to **never lose first**: a draw counts as almost as good as a win,
 and the engine plays on for a win only when it is clearly better.
 
 * **Defensive layer**: draw value, draw-aware evaluation, asymmetric king
-  safety, a paranoid search near its own king, mate-threat extension, quiet
-  checks in quiescence and panic time. Every part has its own UCI option, so
-  it can be measured against a neutral twin. See [docs/DEFENSE.md](docs/DEFENSE.md).
+  safety and threat weights, mate-threat extension and panic time. A
+  paranoid search near its own king and quiet checks in quiescence are
+  available as options. Every part has its own UCI option, so it can be
+  measured against a neutral twin. See [docs/DEFENSE.md](docs/DEFENSE.md).
 * **Strong core**: bitboards with magic lookups, PVS with aspiration windows,
   a lock-free transposition table, null move, LMR, futility and SEE pruning,
   singular extensions, multi-threaded Lazy SMP search, and a Texel-tuned
@@ -18,7 +19,14 @@ and the engine plays on for a win only when it is clearly better.
 * **Solid opening book** built into the binary (Berlin, QGD, Slav, Caro-Kann).
 
 The measured results (strength, loss rate, survival rate, only-move
-defence) are in [docs/RESULTS.md](docs/RESULTS.md).
+defence) are in [docs/RESULTS.md](docs/RESULTS.md). In short:
+
+* about 3,050-3,150 on Stockfish's limited-strength scale at 10s+0.1s;
+* evaluation tuning gained +101 Elo;
+* when defending a worse position against a stronger opponent, the defensive
+  layer lowers the loss rate by about 6 percentage points
+  (pooled, 95% CI [−11.9, −0.9]);
+* zero time forfeits, illegal moves or crashes in 6,396 test games.
 
 ## Building
 
