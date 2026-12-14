@@ -87,3 +87,31 @@ build/teko-tune data/labeled.txt --epochs 30 --out src/params_values.inc
 3. The Texel tuner traces every evaluation feature once, then fits all
    weights with mini-batch Adam, including the non-linear king danger term.
    It rewrites `src/params_values.inc`; rebuild afterwards.
+
+## The full evaluation battery
+
+```bash
+OPP=3190 STAGES="ladder h2h balanced uho endgame suite smp" tools/run_battery.sh build/teko runs/final
+```
+
+```bash
+tools/report.py runs/final
+```
+
+The battery runs every stage behind [RESULTS.md](RESULTS.md):
+
+* **ladder**: strength against Stockfish at several limited levels;
+* **h2h**: defensive engine against its neutral twin;
+* **balanced** and **uho**: the defensive and neutral engines each play the
+  same balanced openings, and the worse side of the same unbalanced openings,
+  against a common stronger opponent;
+* **endgame**: survival in worse endgames;
+* **suite**: the only-move suite at four node budgets;
+* **smp**: 2 threads against 1.
+
+The `ablation` stage switches off one feature at a time. `report.py` prints
+the Markdown tables, including paired differences.
+
+`tools/analyze_draws.py` checks drawn games for missed wins: it asks
+Stockfish how the position stood a few moves before each draw by repetition
+or by the 50-move rule.

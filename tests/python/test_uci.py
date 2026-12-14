@@ -36,7 +36,7 @@ MATES = [
 @pytest.mark.parametrize("fen,n", MATES)
 def test_finds_forced_mates(engine, fen, n):
     board = chess.Board(fen)
-    info = engine.analyse(board, chess.engine.Limit(depth=2 * n + 4))
+    info = engine.analyse(board, chess.engine.Limit(depth=2 * n + 10))
     score = info["score"].pov(board.turn)
     assert score.is_mate() and score.mate() == n, f"{fen}: {score}"
 

@@ -59,9 +59,6 @@ class Evaluator {
     // Information about the last evaluate() call
     int drawishness() const { return lastDrawishness; }  // 0..128
 
-    // Symmetric evaluation (no defensive transforms) from white's view.
-    Value evaluate_white_raw(const Position& pos);
-
   private:
     template<bool T>
     friend class EvalImpl;

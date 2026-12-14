@@ -23,7 +23,7 @@ to CCRL at longer time controls, so treat the Elo labels as rough.
 | UCI conformance (python-chess): mates in 1-3 found at the exact distance, `movetime`, 2-second clock game, stop/infinite, ponder, no-move positions | pass |
 | Book: every line legal, every exit ≥ −0.50 for the book side (Stockfish depth 16) | pass |
 | Tablebases: holds drawn KRvKB/KRvKN/KQvKQ endings against Stockfish; longest resistance (maximal DTZ) in lost KQvKR | pass |
-| Engine errors, illegal moves or time forfeits in all match games listed below (6,000+ games) | **0** |
+| Time forfeits, illegal moves or crashes by TekoEngine in all 6,396 recorded match games below | **0** (Stockfish lost on time 5 times in 5-second games) |
 
 ## 2. Strength
 
@@ -46,7 +46,21 @@ positions, labelled 70% by Stockfish scores and 30% by game results.
 After tuning, the neutral engine scored 41% against Stockfish limited to 3190
 at 5s+0.05s (40 games), about 3,130 on that scale.
 
-FINAL_LADDER
+**Final engine** (defensive defaults, book off), 10s+0.1s, balanced
+openings, 60 games per level:
+
+| Opponent | W / D / L | Score | Elo diff [95% CI] |
+|---|---|---|---|
+| Stockfish limited 2800 | +31 =21 −8 | 69.2% | +140 [+73, +220] |
+| Stockfish limited 3000 | +15 =35 −10 | 54.2% | +29 [−29, +89] |
+| Stockfish limited 3190 | +10 =33 −17 | 44.2% | −41 [−103, +19] |
+
+That puts TekoEngine at roughly 3,050-3,150 on Stockfish's limited-strength
+scale at this time control. It is a strong engine, though far below
+full-strength Stockfish.
+
+**Multi-core search:** 2 threads against 1 thread, 100 games at 5s+0.05s:
++15 =79 −6, **+31 Elo** [0, +63].
 
 ## 3. How the defensive layer was chosen
 
@@ -99,6 +113,106 @@ Paired difference, D2 minus neutral: loss rate **−11.0 percentage points**
 **Decision:** D2 became the default. Paranoid search and quiescence checks
 stay available as options but are off by default.
 
-ABLATIONS
+### Ablations: is every remaining feature pulling its weight?
 
-FINAL_BATTERY
+Starting from the default, each feature was switched off on its own (or
+changed). Setup: same test (worse side of the same 200 UHO openings against
+Stockfish limited to 3190, 5s+0.05s). The default was run twice to measure
+run-to-run noise. Loss-rate differences are paired against the mean of the
+two default runs on the same openings. Positive means the variant loses more
+often than the default.
+
+| Configuration | W / D / L | Survival | Loss rate vs default (paired, 95% CI) |
+|---|---|---|---|
+| default (run 1) | +19 =81 −100 | 50.0% | (reference) |
+| default (run 2) | +29 =64 −107 | 46.5% | (reference) |
+| neutral twin (whole layer off) | +24 =54 −122 | 39.0% | **+9.2 pp [+1.4, +17.1]** |
+| + paranoid search + quiescence checks | +16 =73 −111 | 44.5% | +3.8 pp [−5.1, +12.6] |
+| DrawValue 0 | +19 =71 −110 | 45.0% | +3.2 pp [−4.7, +11.2] |
+| DrawPull 0 (no draw-aware evaluation) | +26 =60 −114 | 43.0% | +5.2 pp [−3.3, +13.8] |
+| symmetric weights (no asymmetry) | +18 =65 −117 | 41.5% | +6.8 pp [−1.2, +14.7] |
+| no mate-threat extension | +20 =62 −118 | 41.0% | +7.2 pp [−1.0, +15.5] |
+| no panic time | +19 =71 −110 | 45.0% | +3.2 pp [−5.4, +11.9] |
+| DrawValue 80 | +20 =75 −105 | 47.5% | +0.8 pp [−8.0, +9.5] |
+
+What this shows:
+
+* Switching the whole layer off costs about 9 points of loss rate, which is
+  statistically significant.
+* Every single-feature removal moves in the same direction, costing 3 to 7
+  points. Each interval alone includes zero, because 200 games per variant
+  cannot separate effects that small. The consistency across all six,
+  together with the significant combined effect, is the evidence that the
+  features help together.
+* Doubling the draw value to 80 gives nothing extra, so 40 stays.
+
+A few of these runs include a single game in which Stockfish lost on time.
+TekoEngine never lost on time.
+
+## 4. Final battery (10s+0.1s, default configuration)
+
+Here the defensive engine and its neutral twin each play the *same* openings
+against the same opponent, Stockfish limited to 3190, which is slightly
+stronger than TekoEngine.
+
+| Test | Defensive W / D / L | Neutral W / D / L | Loss rate, defensive vs neutral | Paired difference [95% CI] |
+|---|---|---|---|---|
+| Worse side of UHO openings (150) | +6 =56 −88 | +9 =55 −86 | 58.7% vs 57.3% | +1.3 pp [−9.8, +12.5] |
+| Worse endgames (120) | +1 =59 −60 | +0 =50 −70 | **50.0% vs 58.3%** | **−8.3 pp** [−19.1, +2.4] |
+| Balanced openings (120) | +16 =56 −48 | +19 =55 −46 | 40.0% vs 38.3% | +1.7 pp [−10.6, +13.9] |
+
+Head to head against the neutral twin (200 games): +17 =161 −22,
+−9 Elo [−30, +13], with 80% draws.
+
+### Only-move defence suite
+
+Holding moves found in the 200 positions of `tests/data/defense_suite.epd`:
+
+| Nodes per position | Defensive | Neutral |
+|---|---|---|
+| 5,000 | 86.0% | 87.0% |
+| 20,000 | 96.0% | 94.0% |
+| 100,000 | 98.5% | 97.0% |
+| 1,000,000 | 100.0% | 100.0% |
+
+The suite turned out easy for TekoEngine. With a normal search budget it
+finds almost every holding move in either mode, so it mainly confirms that
+the defensive layer does not hurt tactical defence.
+
+## 5. Conclusions
+
+Three independent tests had TekoEngine defend a worse position against a
+stronger opponent. Defensive minus neutral loss rate in each:
+
+| Test | Loss rate difference [95% CI] |
+|---|---|
+| UHO openings, 5s+0.05s (400 defensive games vs 200 neutral) | −9.2 pp [−17.1, −1.4] |
+| UHO openings, 10s+0.1s (150 vs 150) | +1.3 pp [−9.8, +12.5] |
+| Worse endgames, 10s+0.1s (120 vs 120) | −8.3 pp [−19.1, +2.4] |
+| **Pooled (inverse-variance)** | **−6.4 pp [−11.9, −0.9]** |
+
+* **When defending a worse position, the defensive layer loses less often.**
+  The pooled reduction is about 6 percentage points of loss rate, and it is
+  statistically significant. The effect was clearest in fast games and in
+  endgames. In UHO openings at 10s+0.1s it was not detectable.
+* **From equal positions it changes little.** Against the neutral twin and
+  against Stockfish from balanced openings, the differences are within
+  noise: −9 Elo, and +1.7 pp loss rate. Draw-seeking turns some wins and some
+  losses into draws.
+* **Strength is the biggest lever.** Evaluation tuning gained 101 Elo, which
+  is worth far more than any single defensive feature. The first version of
+  the defensive layer was slower and therefore *lost more* (−33 Elo). The
+  search-side features were made opt-in for that reason.
+* **Zero defects in testing.** Across all match games TekoEngine never lost on
+  time, never played an illegal move and never crashed. Stockfish lost on time
+  in a handful of fast games.
+
+What would make TekoEngine more defensive still:
+
+* calibrate the drawishness estimate D against real draw rates, using the
+  existing self-play data;
+* run longer time controls and more games, to pin down the effect at
+  10s+0.1s and above;
+* use the 5-6 piece Syzygy tables (download them and set `SyzygyPath`);
+* add a neural-network evaluation, the biggest strength gain available,
+  which helps defence most.

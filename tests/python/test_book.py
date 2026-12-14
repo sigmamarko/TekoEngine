@@ -52,7 +52,7 @@ def test_engine_plays_book_moves(teko_path):
 def test_book_exits_are_not_worse_than_half_a_pawn():
     worst = []
     with chess.engine.SimpleEngine.popen_uci(STOCKFISH) as sf:
-        sf.configure({"Threads": 2, "Hash": 64})
+        sf.configure({"Threads": 1, "Hash": 64})
         for sides, _, moves in book_lines():
             board = chess.Board()
             for uci in moves:
