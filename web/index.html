@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play TekoEngine</title>
-<meta name="claude:search" content="Play chess in the browser against TekoEngine, a defensive chess engine compiled to WebAssembly. Click or drag pieces on a green board in a walnut frame, choose your colour and one of five strengths, ask for a hint, take moves back, step through the game, resign or copy it as PGN, with move sounds, captured pieces and an evaluation bar. A chess computer, chess bot or play-chess page.">
+<meta name="claude:search" content="Play chess in the browser against TekoEngine, a defensive chess engine compiled to WebAssembly. Drag or click pieces on a green board in a walnut frame, queue premoves, mark squares and draw arrows, choose your colour and one of five strengths, ask for a hint, take moves back, step through the game, resign or copy it as PGN, with move sounds, captured pieces and an evaluation bar. A chess computer, chess bot or play-chess page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -69,15 +69,19 @@ main{display:grid;grid-template-columns:minmax(0,620px) 340px;gap:24px;justify-c
 .sq.l.last{background:#f3e68a}.sq.d.last{background:#b5c650}
 .sq.l.sel{background:#f7ec6e}.sq.d.sel{background:#c3d33e}
 .sq.check::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(235,52,52,.95) 0,rgba(235,52,52,.5) 42%,rgba(235,52,52,0) 72%)}
-.sq.tgt::after{content:'';position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(20,48,30,.32);z-index:3;pointer-events:none}
-.sq.cap::after{content:'';position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(20,48,30,.32);z-index:3;pointer-events:none}
-.sq.tgt:hover::after{width:36%;height:36%;background:rgba(20,48,30,.45)}
-.sq.cap:hover::after{border-color:rgba(20,48,30,.5)}
+.sq.l.pre{background:#f18d82}.sq.d.pre{background:#b26247}
+.sq.mk{box-shadow:inset 0 0 0 100vmax var(--mk)}
+.sq.hov{box-shadow:inset 0 0 0 max(3px,.5vmin) rgba(255,255,255,.8)}
+.sq.mk.hov{box-shadow:inset 0 0 0 max(3px,.5vmin) rgba(255,255,255,.8),inset 0 0 0 100vmax var(--mk)}
+@media(hover:hover){.sq.tgt:hover,.sq.cap:hover{box-shadow:inset 0 0 0 max(3px,.5vmin) rgba(255,255,255,.8)}}
+.sq.tgt::after{content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,48,30,.3);z-index:3;pointer-events:none}
+.sq.cap::after{content:'';position:absolute;inset:3%;border-radius:50%;border:max(4px,.7vmin) solid rgba(20,48,30,.3);z-index:3;pointer-events:none}
 .sq.mine{cursor:grab}
+body.dragging,body.dragging *{cursor:grabbing!important}
 .pc{position:relative;z-index:1;width:90%;height:90%;display:block;pointer-events:none;transition:transform .2s cubic-bezier(.25,.8,.3,1)}
 .board .pc{filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.28))}
 .pc.moving{z-index:6}
-.pc.lift{opacity:.3}
+.pc.lift{opacity:0}
 .pc.gone{z-index:0;animation:gone .22s ease-out forwards}
 @keyframes gone{to{opacity:0;transform:scale(.7)}}
 .f{fill:var(--fill);stroke:var(--edge);stroke-width:3.2;stroke-linejoin:round}
@@ -89,25 +93,30 @@ main{display:grid;grid-template-columns:minmax(0,620px) 340px;gap:24px;justify-c
 .rk{top:5%;left:6%}.fl{bottom:5%;right:7%}
 .sq.l .rk,.sq.l .fl{color:#5b8749}.sq.d .rk,.sq.d .fl{color:#eef0d1}
 .arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
-.arrow{stroke:rgba(255,138,92,.9);stroke-width:.17;stroke-linecap:round}
-.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;filter:drop-shadow(0 12px 14px rgba(0,0,0,.4))}
-.ghost .pc{width:100%;height:100%;transition:none}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;will-change:transform;display:grid;place-items:center}
+.ghost .pc{width:90%;height:90%;transition:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
+.ghost.back{transition:transform .17s cubic-bezier(.3,.7,.4,1)}
+.promo{position:absolute;inset:0;z-index:25;background:rgba(10,22,16,.38);border-radius:4px}
+.strip{position:absolute;width:12.5%;display:flex;flex-direction:column;background:#fbfaf6;border-radius:6px;box-shadow:0 8px 26px rgba(0,0,0,.5);overflow:hidden;animation:pop .15s ease-out}
+.strip.up{flex-direction:column-reverse}
+.strip button{min-height:0;aspect-ratio:1/1;padding:0;border:0;border-radius:0;background:#fbfaf6;display:grid;place-items:center}
+.strip button:hover{background:#ffe7b0}
+.strip button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.strip .pc{filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.25))}
+.strip .x{aspect-ratio:auto;height:28px;background:#ecebe4;color:#5a5a52}
+.strip .x .ico{width:16px;height:16px}
 
 .over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,24,17,.58);border-radius:4px;z-index:20;padding:12px}
 .card{background:var(--panel);border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.06)}
 .over .card{text-align:center;max-width:min(94%,380px);animation:pop .22s ease-out}
 @keyframes pop{from{opacity:0;transform:scale(.94)}}
 .over .card h2{font:800 clamp(22px,3.4vw,30px)/1.1 Archivo,sans-serif;font-stretch:112%;margin:8px 0 6px;color:var(--ink)}
-#promo .card h2{margin:0 0 12px}
 .over p{margin:0 0 14px;color:var(--muted)}
 .resicon{width:58px;height:58px;margin:0 auto;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.08)}
 .resicon svg{width:36px;height:36px}
 .resicon .crown{stroke:var(--gold);fill:rgba(255,210,77,.22)}
 .resicon .half{font:800 32px/1 Archivo,sans-serif;font-stretch:112%}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.picks{display:flex;gap:8px;justify-content:center}
-.picks button{width:64px;height:64px;padding:4px;background:var(--light)}
-.picks .pc{width:100%;height:100%}
 
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tools button{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px;white-space:nowrap}
@@ -173,7 +182,6 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
  <defs>
   <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2d9c2"/></linearGradient>
   <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d4844"/><stop offset="1" stop-color="#1b1917"/></linearGradient>
-  <marker id="ah" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="rgba(255,138,92,.9)"/></marker>
   <symbol id="mark" viewBox="0 0 48 48"><path d="M24 3.5 41.5 9.5V22c0 11-7.6 18.6-17.5 22.5C14.1 40.6 6.5 33 6.5 22V9.5Z" fill="#ff8a5c"/><path d="M24 3.5 41.5 9.5V22c0 11-7.6 18.6-17.5 22.5Z" fill="#000" opacity=".1"/><path d="M15 14h4v3h3v-3h4v3h3v-3h4v6l-3 3v7l3 3v3H15v-3l3-3v-7l-3-3z" fill="#2a120a"/></symbol>
   <path id="base" class="f" d="M26 81 h48 q8 0 8 8 v4 H18 v-4 q0 -8 8 -8 z"/>
   <symbol id="p-P" viewBox="0 0 100 100"><path class="f" d="M41 50 h18 q2 18 13 31 H28 q11 -13 13 -31 z"/><path class="f" d="M35 44 h30 l-3 7 H38 z"/><circle class="f" cx="50" cy="29" r="13"/><use href="#base"/></symbol>
@@ -201,9 +209,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       <div class="boardwrap">
         <div class="board" id="board" aria-label="Chess board"></div>
         <svg class="arrows" id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
-        <div class="over" id="promo" hidden>
-          <div class="card"><h2>Promote to</h2><div class="picks" id="picks"></div></div>
-        </div>
+        <div class="promo" id="promo" hidden></div>
         <div class="over" id="result" hidden>
           <div class="card">
             <div class="resicon" id="resIcon"></div>
@@ -307,6 +313,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     engine: '<svg viewBox="0 0 48 48"><use href="#mark"/></svg>',
     draw: '<span class="half">½</span>',
   };
+  // Right-click marks: plain, or with Shift, Ctrl (Cmd) or Alt for other colours
+  const MARK = { none: 'rgba(235,97,80,.8)', shift: 'rgba(120,180,60,.85)', ctrl: 'rgba(60,150,220,.85)', alt: 'rgba(240,200,40,.85)' };
+  const ARROW = { none: '#f39c2b', shift: '#6cae3a', ctrl: '#3a93d6', alt: '#e8c21f' };
+  const HINT_ARROW = '#36a2e0';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const motionOff = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -315,7 +325,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const S = {
     moves: [], color: 'w', flipped: false, level: 'full', defensive: true, sound: true, resigned: '',
     st: null, sel: null, busy: false, ready: false, failed: '', info: null, evalWhite: null,
-    closed: null, view: null, hint: null, hinting: false, thinkStart: 0, thinkMs: 0,
+    closed: null, view: null, hint: null, hinting: false, thinkStart: 0, thinkMs: 0, premove: null,
   };
 
   // ---- saved game and settings (same key and fields as earlier versions) ----
@@ -425,6 +435,49 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     return n === S.moves.length ? liveBoard() : replay(S.moves)[n];
   }
 
+  // ---- premoves: one move queued while TekoEngine thinks ----
+  const canPremove = () => S.ready && S.busy && fresh() && !over() && !reviewing() && turnAfter(S.moves.length) !== S.color;
+  // Squares a piece could reach by its pattern alone: the position will change before the premove is played.
+  function premoveTargets(from, p) {
+    const f0 = FILES.indexOf(from[0]), r0 = +from[1] - 1, t = p.toLowerCase(), white = isWhite(p), out = [];
+    const add = (f, r) => { if (f >= 0 && f < 8 && r >= 0 && r < 8 && (f !== f0 || r !== r0)) out.push(FILES[f] + (r + 1)); };
+    if (t === 'n') for (const [a, b] of [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]) add(f0 + a, r0 + b);
+    if (t === 'k') {
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) add(f0 + a, r0 + b);
+      if (f0 === 4 && r0 === (white ? 0 : 7)) { add(6, r0); add(2, r0); }
+    }
+    if (t === 'p') {
+      const dir = white ? 1 : -1;
+      add(f0, r0 + dir);
+      if (r0 === (white ? 1 : 6)) add(f0, r0 + 2 * dir);
+      add(f0 - 1, r0 + dir);
+      add(f0 + 1, r0 + dir);
+    }
+    const rook = [[1, 0], [-1, 0], [0, 1], [0, -1]], bishop = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    const rays = t === 'r' ? rook : t === 'b' ? bishop : t === 'q' ? rook.concat(bishop) : [];
+    for (const [a, b] of rays) for (let k = 1; k < 8; k++) add(f0 + a * k, r0 + b * k);
+    return out;
+  }
+  // Where the selected piece may go now: legal moves on your turn, pattern squares for a premove.
+  function targetsFor(from) {
+    const board = liveBoard(), p = board[sqIdx(from)];
+    if (!isMine(p)) return [];
+    if (myTurn()) return targetsFrom(from);
+    return canPremove() ? premoveTargets(from, p).filter((s) => !isMine(board[sqIdx(s)])) : [];
+  }
+  // The board as it will look once the premove is played (castling moves the rook; pawns become queens).
+  function withPremove(pos, pm) {
+    const b = pos.slice(), from = sqIdx(pm.from), to = sqIdx(pm.to), p = b[from];
+    if (!p) return b;
+    if (p.toUpperCase() === 'K' && Math.abs(to - from) === 2) {
+      const rf = to > from ? from + 3 : from - 4, rt = to > from ? from + 1 : from - 1;
+      if (b[rf] && b[rf].toUpperCase() === 'R') { b[rt] = b[rf]; b[rf] = null; }
+    }
+    b[to] = p.toUpperCase() === 'P' && (pm.to[1] === '8' || pm.to[1] === '1') ? (isWhite(p) ? 'Q' : 'q') : p;
+    b[from] = null;
+    return b;
+  }
+
   // ---- sound: short synthesised clicks, started by the first tap ----
   let actx = null, noise = null;
   function unlockAudio() {
@@ -483,35 +536,46 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       const t = actx.currentTime + 0.005;
       if (kind === 'move') knock(t, 1700, 0.55);
       else if (kind === 'capture') { knock(t, 1300, 0.75); knock(t + 0.05, 2100, 0.4); }
+      else if (kind === 'castle') { knock(t, 1700, 0.5); knock(t + 0.09, 1450, 0.45); }
+      else if (kind === 'promote') { knock(t, 1700, 0.5); chime(t + 0.04, 784, 0.09, 0.25); chime(t + 0.12, 1175, 0.09, 0.35); }
       else if (kind === 'check') { knock(t, 1700, 0.55); chime(t + 0.03, 988, 0.12, 0.35); }
+      else if (kind === 'premove') knock(t, 2600, 0.22);
+      else if (kind === 'illegal') knock(t, 480, 0.6);
       else if (kind === 'end') [523.25, 659.25, 783.99].forEach((f, i) => chime(t + 0.15 + i * 0.13, f, 0.13, 0.6));
     } catch (e) {}
   }
-  const moveSound = (san) => sound(/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : 'move');
+  const moveSound = (san) => sound(/[+#]/.test(san) ? 'check' : san.includes('=') ? 'promote' : san.includes('x') ? 'capture'
+                                   : san.startsWith('O-O') ? 'castle' : 'move');
 
   // ---- drawing ----
   let shown = { n: -1, key: '' };  // what the board showed last, to slide one-move steps
   let dropped = '';                 // a move just made by dragging: already in place, no slide
+  let pendingGhost = null;          // the dragged piece, kept on its new square until the board shows the move
   function renderBoard() {
     const n = shownN(), live = n === S.moves.length;
-    const pos = shownBoard();
+    const real = shownBoard(), pm = live ? S.premove : null;
+    const pos = pm ? withPremove(real, pm) : real;
     const last = n ? S.moves[n - 1] : '';
     const check = live ? fresh() && S.st.check : /[+#]$/.test(history()[n - 1] || '');
-    const kingIdx = check ? pos.indexOf(turnAfter(n) === 'w' ? 'K' : 'k') : -1;
-    const canMove = myTurn();
-    const targets = canMove && S.sel ? targetsFrom(S.sel) : [];
+    const kingIdx = check ? real.indexOf(turnAfter(n) === 'w' ? 'K' : 'k') : -1;
+    const interactive = myTurn() || canPremove();
+    if (S.sel && (!interactive || !isMine(real[sqIdx(S.sel)]))) S.sel = null;
+    const targets = S.sel ? targetsFor(S.sel) : [];
     let html = '';
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
         const r = S.flipped ? row : 7 - row, f = S.flipped ? 7 - col : col, i = r * 8 + f, name = sqName(i), p = pos[i];
         const cls = ['sq', (r + f) % 2 ? 'l' : 'd'];
-        if (last && (name === last.slice(0, 2) || name === last.slice(2, 4))) cls.push('last');
-        if (name === S.sel && canMove) cls.push('sel');
+        if (pm && (name === pm.from || name === pm.to)) cls.push('pre');
+        else if (last && (name === last.slice(0, 2) || name === last.slice(2, 4))) cls.push('last');
+        if (name === S.sel) cls.push('sel');
         if (i === kingIdx) cls.push('check');
         if (targets.includes(name)) cls.push(p ? 'cap' : 'tgt');
-        if (canMove && isMine(p)) cls.push('mine');
+        if (interactive && isMine(p)) cls.push('mine');
+        const mk = marks.squares.get(name);
+        if (mk) cls.push('mk');
         const label = name + (p ? `, ${isWhite(p) ? 'white' : 'black'} ${NAMES[p.toLowerCase()]}` : '');
-        html += `<div class="${cls.join(' ')}" data-sq="${name}" aria-label="${label}">` +
+        html += `<div class="${cls.join(' ')}" data-sq="${name}"${mk ? ` style="--mk:${mk}"` : ''} aria-label="${label}">` +
           (col === 0 ? `<span class="rk">${r + 1}</span>` : '') +
           (row === 7 ? `<span class="fl">${FILES[f]}</span>` : '') +
           (p ? pieceSvg(p) : '') + '</div>';
@@ -532,6 +596,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     }
     dropped = '';
     shown = { n, key };
+    if (drag) {  // a piece is being dragged while the board redraws (the engine moved)
+      hideOrigin();
+      if (drag.hover && sqEl(drag.hover)) sqEl(drag.hover).classList.add('hov');
+    }
+    if (pendingGhost) { pendingGhost.remove(); pendingGhost = null; }
     renderArrows();
   }
 
@@ -567,16 +636,32 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (el && piece) el.insertAdjacentHTML('afterbegin', pieceSvg(piece, ' gone'));
   }
 
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const centre = (s) => {
+    const f = FILES.indexOf(s[0]), r = +s[1] - 1;
+    return S.flipped ? [7 - f + 0.5, r + 0.5] : [f + 0.5, 7 - r + 0.5];
+  };
+  // An arrow between square centres, in board units (the overlay is 8 x 8).
+  // Knight moves get an L-shaped arrow: the long leg first.
+  function arrowSvg(from, to, color) {
+    const [x1, y1] = centre(from), [x2, y2] = centre(to);
+    const adx = Math.abs(x2 - x1), ady = Math.abs(y2 - y1);
+    const pts = [[x1, y1]];
+    if ((adx === 1 && ady === 2) || (adx === 2 && ady === 1)) pts.push(ady === 2 ? [x1, y2] : [x2, y1]);
+    const [px, py] = pts[pts.length - 1];
+    const len = Math.hypot(x2 - px, y2 - py), ux = (x2 - px) / len, uy = (y2 - py) / len;
+    const tx = x2 - ux * 0.1, ty = y2 - uy * 0.1, bx = tx - ux * 0.42, by = ty - uy * 0.42, nx = -uy * 0.28, ny = ux * 0.28;
+    pts.push([bx, by]);
+    return `<g opacity=".82"><polyline points="${pts.map(([x, y]) => r3(x) + ',' + r3(y)).join(' ')}" fill="none" stroke="${color}" ` +
+      `stroke-width=".19" stroke-linejoin="round"/><polygon points="${r3(tx)},${r3(ty)} ${r3(bx + nx)},${r3(by + ny)} ${r3(bx - nx)},${r3(by - ny)}" fill="${color}"/></g>`;
+  }
   function renderArrows() {
-    const svg = $('arrows'), h = S.hint;
-    if (!h || h.key !== S.moves.join(' ') || reviewing() || over()) { svg.innerHTML = ''; return; }
-    const at = (s) => {
-      const f = FILES.indexOf(s[0]), r = +s[1] - 1;
-      return S.flipped ? [7 - f + 0.5, r + 0.5] : [f + 0.5, 7 - r + 0.5];
-    };
-    const [x1, y1] = at(h.uci.slice(0, 2)), [x2, y2] = at(h.uci.slice(2, 4));
-    const len = Math.hypot(x2 - x1, y2 - y1), k = (len - 0.32) / len;
-    svg.innerHTML = `<line class="arrow" x1="${x1}" y1="${y1}" x2="${x1 + (x2 - x1) * k}" y2="${y1 + (y2 - y1) * k}" marker-end="url(#ah)"/>`;
+    const h = S.hint;
+    let html = '';
+    if (h && h.key === S.moves.join(' ') && !reviewing() && !over()) html += arrowSvg(h.uci.slice(0, 2), h.uci.slice(2, 4), HINT_ARROW);
+    for (const [k, c] of marks.arrows) html += arrowSvg(k.slice(0, 2), k.slice(2, 4), c);
+    if (rdrag && rdrag.to !== rdrag.from) html += arrowSvg(rdrag.from, rdrag.to, ARROW[rdrag.mod]);
+    $('arrows').innerHTML = html;
   }
 
   function renderPlayers() {
@@ -765,7 +850,20 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     }
     await refresh();
     if (out === 'again') engineMove();
-    else if (out) moveSound(out);
+    else if (out) {
+      moveSound(out);
+      if (S.premove) setTimeout(runPremove, motionOff.matches ? 0 : 200);  // let the engine's piece land first
+    } else if (S.premove) { S.premove = null; renderBoard(); }
+  }
+
+  // Plays the queued premove if it is legal now; otherwise drops it.
+  function runPremove() {
+    const pm = S.premove;
+    if (!pm) return;
+    S.premove = null;
+    const options = myTurn() ? legal().filter((m) => m.uci.slice(0, 4) === pm.from + pm.to) : [];
+    if (!options.length) { renderBoard(); return; }
+    play((options.find((m) => m.uci[4] === 'q') || options[0]).uci, true);
   }
 
   async function play(uci, viaDrag) {
@@ -788,18 +886,24 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     return true;
   }
 
+  // The promotion choice opens as a strip of pieces on the promotion square's file.
   function showPromotion(from, to, viaDrag) {
+    if (pendingGhost) { pendingGhost.remove(); pendingGhost = null; }
+    const f = FILES.indexOf(to[0]), r = +to[1] - 1;
+    const col = S.flipped ? 7 - f : f, up = (S.flipped ? r : 7 - r) === 7;
     const promo = $('promo');
-    $('picks').innerHTML = ['q', 'r', 'b', 'n'].map((p) =>
+    const pieces = ['q', 'n', 'r', 'b'].map((p) =>
       `<button data-p="${p}" aria-label="${NAMES[p]}">${pieceSvg(S.color === 'w' ? p.toUpperCase() : p)}</button>`).join('');
+    promo.innerHTML = `<div class="strip${up ? ' up' : ''}" style="left:${col * 12.5}%;${up ? 'bottom' : 'top'}:0">${pieces}` +
+      '<button class="x" aria-label="Cancel"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
     promo.hidden = false;
     promo.onclick = (e) => {
       const btn = e.target.closest('button');
       promo.hidden = true;
-      if (btn) play(from + to + btn.dataset.p, viaDrag);
+      if (btn && btn.dataset.p) play(from + to + btn.dataset.p, viaDrag);
       else { S.sel = null; renderBoard(); }
     };
-    $('picks').querySelector('button').focus();
+    promo.querySelector('button').focus({ preventScroll: true, focusVisible: false });
   }
 
   async function getHint() {
@@ -821,6 +925,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     n = Math.max(0, Math.min(n, live));
     S.view = n === live ? null : n;
     S.sel = null;
+    S.premove = null;
     renderAll();
     if (n === before + 1 && history()[n - 1]) moveSound(history()[n - 1]);
   }
@@ -856,52 +961,160 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     }
   }
 
-  // ---- pointer input: click a piece then a square, or drag ----
-  let drag = null;
+  // ---- pointer input ----
+  // Press a piece and it jumps under the pointer; release it on a square to move,
+  // or anywhere else and it flies back. Press and release on a piece to select it,
+  // then click a square. While TekoEngine thinks, the same gestures queue a premove.
+  // Right-click marks a square, right-drag draws an arrow, a left click clears them.
+  let drag = null, rdrag = null;
+  const marks = { squares: new Map(), arrows: new Map() };
+  const modKey = (e) => (e.shiftKey ? 'shift' : e.ctrlKey || e.metaKey ? 'ctrl' : e.altKey ? 'alt' : 'none');
+  const sqEl = (name) => boardEl.querySelector(`[data-sq="${name}"]`);
+  function squareAt(x, y) {
+    const r = boardEl.getBoundingClientRect();
+    if (x < r.left || y < r.top || x >= r.right || y >= r.bottom) return null;
+    const col = Math.min(7, Math.floor(((x - r.left) / r.width) * 8)), row = Math.min(7, Math.floor(((y - r.top) / r.height) * 8));
+    return FILES[S.flipped ? 7 - col : col] + (S.flipped ? row + 1 : 8 - row);
+  }
+  function hideOrigin() {
+    const pc = sqEl(drag.from) && sqEl(drag.from).querySelector('.pc:not(.gone)');
+    if (pc) pc.classList.add('lift');
+  }
+  function setHover(name) {
+    if (drag.hover === name) return;
+    if (drag.hover && sqEl(drag.hover)) sqEl(drag.hover).classList.remove('hov');
+    drag.hover = name;
+    if (name && sqEl(name)) sqEl(name).classList.add('hov');
+  }
+  const placeGhost = (d, x, y) => { d.el.style.transform = `translate(${x - d.size / 2}px,${y - d.size / 2}px) scale(${d.scale})`; };
+
+  function startDrag(e, from, p, wasSelected) {
+    const size = boardEl.getBoundingClientRect().width / 8;
+    const el = document.createElement('div');
+    el.className = 'ghost';
+    el.style.width = el.style.height = size + 'px';
+    el.innerHTML = pieceSvg(p);
+    document.body.appendChild(el);
+    drag = { from, el, size, wasSelected, x: e.clientX, y: e.clientY, moved: false, hover: null, scale: e.pointerType === 'touch' ? 1.35 : 1 };
+    placeGhost(drag, e.clientX, e.clientY);
+    hideOrigin();
+    document.body.classList.add('dragging');
+    try { boardEl.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+
+  function endDrag(e, cancelled) {
+    const d = drag;
+    drag = null;
+    document.body.classList.remove('dragging');
+    if (d.hover && sqEl(d.hover)) sqEl(d.hover).classList.remove('hov');
+    const to = cancelled ? null : squareAt(e.clientX, e.clientY);
+    if (!cancelled && (!d.moved || to === d.from)) {  // a click on the piece: it stays selected
+      d.el.remove();
+      if (d.wasSelected && !d.moved) S.sel = null;   // a second click on the same piece drops it
+      renderBoard();
+      return;
+    }
+    if (to && to !== d.from) {
+      pendingGhost = d.el;
+      if (commit(d.from, to, true)) {
+        if (pendingGhost === d.el && sqEl(to)) {  // settle on the square until the board shows the move
+          const r = sqEl(to).getBoundingClientRect();
+          d.el.style.transform = `translate(${r.left}px,${r.top}px)`;
+          setTimeout(() => { if (pendingGhost === d.el) { d.el.remove(); pendingGhost = null; } }, 1500);
+        }
+        return;
+      }
+      pendingGhost = null;
+      sound('illegal');
+    }
+    flyBack(d);
+  }
+
+  // A piece dropped on a square it cannot go to returns to where it was.
+  function flyBack(d) {
+    const home = sqEl(d.from);
+    if (!home || motionOff.matches) { d.el.remove(); renderBoard(); return; }
+    const r = home.getBoundingClientRect();
+    d.el.classList.add('back');
+    d.el.style.transform = `translate(${r.left}px,${r.top}px)`;
+    setTimeout(() => {
+      d.el.remove();
+      if (drag && drag.from === d.from) return;
+      const pc = sqEl(d.from) && sqEl(d.from).querySelector('.pc.lift');
+      if (pc) pc.classList.remove('lift');
+    }, 180);
+  }
+
+  // Makes the move from -> to, or queues it as a premove while the engine thinks.
+  function commit(from, to, viaDrag) {
+    if (myTurn()) return tryMove(from, to, viaDrag);
+    if (!canPremove() || !targetsFor(from).includes(to)) return false;
+    S.premove = { from, to };
+    S.sel = null;
+    sound('premove');
+    renderBoard();
+    if (!viaDrag && !motionOff.matches) slide(from, to);
+    return true;
+  }
+
   boardEl.addEventListener('pointerdown', (e) => {
-    const sq = e.target.closest('.sq');
-    if (!sq) return;
+    if (e.button === 2) { startMark(e); return; }
+    if (e.button !== 0 || drag || rdrag) return;
+    const name = squareAt(e.clientX, e.clientY);
+    if (!name) return;
+    if (marks.squares.size || marks.arrows.size) { marks.squares.clear(); marks.arrows.clear(); renderBoard(); }
     if (reviewing()) { go(S.moves.length); return; }
-    if (!myTurn()) return;
-    const name = sq.dataset.sq;
-    if (S.sel && S.sel !== name && targetsFrom(S.sel).includes(name)) { tryMove(S.sel, name, false); return; }
+    if (!myTurn() && !canPremove()) return;
+    if (S.sel && S.sel !== name && targetsFor(S.sel).includes(name)) { commit(S.sel, name, false); return; }
+    S.premove = null;  // a new press replaces a queued premove
     const p = liveBoard()[sqIdx(name)];
-    if (!isMine(p)) { if (S.sel) { S.sel = null; renderBoard(); } return; }
+    if (!isMine(p)) { S.sel = null; renderBoard(); return; }
     const wasSelected = S.sel === name;
     S.sel = name;
     renderBoard();
-    drag = { from: name, piece: p, x: e.clientX, y: e.clientY, size: sq.getBoundingClientRect().width, ghost: null, wasSelected };
-    boardEl.setPointerCapture(e.pointerId);
+    startDrag(e, name, p, wasSelected);
   });
   boardEl.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    if (!drag.ghost) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-      drag.ghost = document.createElement('div');
-      drag.ghost.className = 'ghost';
-      drag.ghost.style.width = drag.ghost.style.height = drag.size + 'px';
-      drag.ghost.innerHTML = pieceSvg(drag.piece);
-      document.body.appendChild(drag.ghost);
-      const pc = boardEl.querySelector(`[data-sq="${drag.from}"] .pc`);
-      if (pc) pc.classList.add('lift');
-    }
-    drag.ghost.style.transform = `translate(${e.clientX - drag.size / 2}px,${e.clientY - drag.size / 2}px)`;
-  });
-  const endDrag = (e, cancelled) => {
-    if (!drag) return;
-    const d = drag;
-    drag = null;
-    if (!d.ghost) {  // a click: a second click on the same piece drops the selection
-      if (d.wasSelected && !cancelled) { S.sel = null; renderBoard(); }
+    if (rdrag) {
+      const to = squareAt(e.clientX, e.clientY);
+      if (to && to !== rdrag.to) { rdrag.to = to; renderArrows(); }
       return;
     }
-    d.ghost.remove();
-    const el = cancelled ? null : document.elementFromPoint(e.clientX, e.clientY);
-    const to = el && el.closest('.sq') ? el.closest('.sq').dataset.sq : null;
-    if (!(to && to !== d.from && tryMove(d.from, to, true))) renderBoard();
-  };
-  boardEl.addEventListener('pointerup', (e) => endDrag(e, false));
-  boardEl.addEventListener('pointercancel', (e) => endDrag(e, true));
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true;
+    placeGhost(drag, e.clientX, e.clientY);
+    if (drag.moved) setHover(squareAt(e.clientX, e.clientY));
+  });
+  boardEl.addEventListener('pointerup', (e) => {
+    if (rdrag) { if (e.button === 2) endMark(e); return; }
+    if (drag) endDrag(e, false);
+  });
+  boardEl.addEventListener('pointercancel', (e) => {
+    if (rdrag) { rdrag = null; renderArrows(); }
+    if (drag) endDrag(e, true);
+  });
+
+  // Right-click: the first one drops a premove; otherwise it marks a square or, dragged, draws an arrow.
+  function startMark(e) {
+    e.preventDefault();
+    if (drag) return;
+    if (S.premove) { S.premove = null; S.sel = null; renderBoard(); return; }
+    if (S.sel) { S.sel = null; renderBoard(); }
+    const name = squareAt(e.clientX, e.clientY);
+    if (!name) return;
+    rdrag = { from: name, to: name, mod: modKey(e) };
+    try { boardEl.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function endMark(e) {
+    const r = rdrag;
+    rdrag = null;
+    const to = squareAt(e.clientX, e.clientY) || r.to;
+    const toggle = (map, key, color) => (map.get(key) === color ? map.delete(key) : map.set(key, color));
+    if (to === r.from) toggle(marks.squares, r.from, MARK[r.mod]);
+    else toggle(marks.arrows, r.from + to, ARROW[r.mod]);
+    renderBoard();
+  }
+  $('frame').addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('pointerdown', unlockAudio, true);
 
   // ---- controls ----
@@ -921,6 +1134,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     S.sel = null;
     S.hint = null;
     S.view = null;
+    S.premove = null;
     save();
     renderAll();
     engineMove();
@@ -947,6 +1161,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     S.sel = null;
     S.hint = null;
     S.view = null;
+    S.premove = null;
     save();
     renderAll();
     sound('end');
@@ -954,7 +1169,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 
   const newGame = async () => {
     resetResign();
-    Object.assign(S, { moves: [], sel: null, info: null, evalWhite: null, resigned: '', view: null, hint: null, closed: null });
+    Object.assign(S, { moves: [], sel: null, info: null, evalWhite: null, resigned: '', view: null, hint: null, closed: null, premove: null });
+    marks.squares.clear();
+    marks.arrows.clear();
     save();
     await call('newGame');
     await refresh();
@@ -971,7 +1188,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (!S.moves.length) return;
     resetResign();
     do S.moves.pop(); while (S.moves.length && turnAfter(S.moves.length) !== S.color);
-    Object.assign(S, { sel: null, info: null, resigned: '', view: null, hint: null });
+    Object.assign(S, { sel: null, info: null, resigned: '', view: null, hint: null, premove: null });
     save();
     await refresh();
     engineMove();
@@ -997,7 +1214,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (e.key === 'Escape') {
       if (!$('pgnBox').hidden) $('pgnBox').hidden = true;
       else if (!$('promo').hidden) { $('promo').hidden = true; S.sel = null; renderBoard(); }
-      else if (S.sel) { S.sel = null; renderBoard(); }
+      else if (S.sel || S.premove) { S.sel = null; S.premove = null; renderBoard(); }
       return;
     }
     if (e.target.closest && e.target.closest('input, select, textarea')) return;

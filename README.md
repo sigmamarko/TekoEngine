@@ -28,9 +28,21 @@ chessboard page with the engine compiled to WebAssembly. The engine runs on
 your own device. The page is hosted on claude.ai, so only people it has
 been shared with can open it.
 
-* Click a piece and then a square, or drag the piece. Dots mark the legal
-  moves, and pieces slide into place with a short sound. The speaker
-  button turns the sound off.
+* **Moving:**
+  * Press a piece to pick it up and drop it on a square, or click a piece
+    and then a square.
+  * Dots mark the legal moves, and the square under a dragged piece is
+    outlined. A piece dropped where it cannot go flies back.
+  * Pieces slide into place with a short sound. Moves, captures, castling,
+    promotion, checks and illegal drops each sound different. The speaker
+    button turns the sound off.
+  * Promotion opens a strip of pieces on the promotion square's file.
+* **Premoves:** while TekoEngine thinks, move a piece as usual to queue a
+  premove. Its squares turn red, and it is played the moment the engine has
+  moved, if it is still legal. A right-click or Esc cancels it.
+* **Marks:** right-click a square to mark it, or right-drag to draw an arrow.
+  Knight moves get an L-shaped arrow. Hold Shift, Ctrl or Alt for other
+  colours; a left click clears them.
 * Under the board:
   * **Take back** undoes your last move and the engine's reply.
   * **Hint** draws an arrow for the move the engine would play in your

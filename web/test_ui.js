@@ -1,5 +1,6 @@
 // End-to-end test of the play page in a headless browser: moves by click and
-// drag, take back, review, hint, PGN copy, resign, playing Black, castling and
+// drag (lift, hover outline, fly-back), right-click marks and arrows, premoves,
+// take back, review, hint, PGN copy, resign, playing Black, castling and
 // en passant in review, promotion, the game-over card, and phone, pane and
 // dark layouts. Needs Playwright with Chromium:
 //   npm install playwright && npx playwright install chromium
@@ -83,6 +84,37 @@ async function restore(page, state) {
   await sq(page, 'e4').click();  // a second click on the selected pawn drops the selection
   assert.strictEqual(await page.locator('.sq.sel').count(), 0);
 
+  // 5b. Dragging: the piece lifts at once, the square under it is outlined, and an
+  //     illegal drop flies back to where it was
+  const centreOf = async (name) => { const r = await sq(page, name).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  let [x0, y0] = await centreOf('d2');
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  assert.strictEqual(await page.locator('.ghost').count(), 1, 'the piece is picked up on press');
+  assert.strictEqual(await page.locator('.sq[data-sq="d2"] .pc.lift').count(), 1, 'its square is left empty');
+  const [x1, y1] = await centreOf('d5');
+  await page.mouse.move(x1, y1, { steps: 6 });
+  assert.strictEqual(await page.getAttribute('.sq.hov', 'data-sq'), 'd5', 'hover outline under the piece');
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  assert.strictEqual(await page.locator('.ghost').count(), 0);
+  assert.strictEqual(await page.locator('.sq[data-sq="d2"] .pc:not(.lift)').count(), 1, 'the pawn is back on d2');
+  assert.strictEqual(await moveCount(page), 2, 'no move made');
+
+  // 5c. Right-click marks a square, right-drag draws an (L-shaped) arrow, a left click clears them
+  await sq(page, 'e4').click({ button: 'right' });
+  assert.strictEqual(await page.getAttribute('.sq.mk', 'data-sq'), 'e4');
+  [x0, y0] = await centreOf('b1');
+  const [x2, y2] = await centreOf('c3');
+  await page.mouse.move(x0, y0);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(x2, y2, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  assert.strictEqual(await page.locator('#arrows g').count(), 1, 'one arrow drawn');
+  assert.strictEqual((await page.getAttribute('#arrows polyline', 'points')).split(' ').length, 3, 'knight arrows bend');
+  await sq(page, 'a6').click();
+  assert.strictEqual(await page.locator('.sq.mk').count() + await page.locator('#arrows g').count(), 0, 'left click clears marks');
+
   // 6. Review: start position, step forward with the keyboard, click the board to return
   await page.click('#navFirst');
   assert.strictEqual(await page.textContent('#status'), 'Start position');
@@ -96,7 +128,7 @@ async function restore(page, state) {
 
   // 7. Hint: an arrow and a suggestion
   await page.click('#hint');
-  await page.waitForSelector('#arrows line', { state: 'attached', timeout: 15000 });
+  await page.waitForSelector('#arrows g', { state: 'attached', timeout: 15000 });
   assert.ok((await page.textContent('#info')).startsWith('Hint: '));
   console.log('hint:', await page.textContent('#info'));
 
@@ -105,7 +137,7 @@ async function restore(page, state) {
   await sq(page, 'd2').click();
   await sq(page, 'd4').click();
   await waitMoves(page, 4);
-  assert.strictEqual(await page.locator('#arrows line').count(), 0, 'the hint arrow goes after a move');
+  assert.strictEqual(await page.locator('#arrows g').count(), 0, 'the hint arrow goes after a move');
   await waitYourMove(page);
   await page.click('#copyPgn');
   await page.waitForSelector('#toast:not([hidden])');
@@ -151,13 +183,37 @@ async function restore(page, state) {
   await page.keyboard.press('End');
   await waitYourMove(page);
 
+  // 11b. Premoves: while the engine thinks, drag Ng1-f3 to queue it; a right-click cancels it;
+  //      queued again by two clicks, it is played as soon as the engine has moved
+  await restore(page, { moves: ['a2a3', 'h7h5', 'h2h4', 'a7a5'], color: 'w', level: 'full', defensive: true, flipped: false });
+  await waitYourMove(page);
+  await sq(page, 'b2').click();
+  await sq(page, 'b3').click();
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('TekoEngine is thinking'));
+  [x0, y0] = await centreOf('g1');
+  const [x3, y3] = await centreOf('f3');
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x3, y3, { steps: 6 });
+  await page.mouse.up();
+  assert.strictEqual(await page.locator('.sq.pre').count(), 2, 'premove squares shown');
+  assert.ok((await label(page, 'f3')).includes('white knight'), 'the knight waits on its premove square');
+  await sq(page, 'd4').click({ button: 'right' });
+  assert.strictEqual(await page.locator('.sq.pre').count(), 0, 'a right-click cancels the premove');
+  await sq(page, 'g1').click();
+  await sq(page, 'f3').click();
+  assert.strictEqual(await page.locator('.sq.pre').count(), 2, 'premove by two clicks');
+  await waitMoves(page, 8, 30000);
+  await waitYourMove(page, 30000);
+  assert.strictEqual(await page.locator('#moves .mv').nth(6).textContent(), 'Nf3', 'the premove was played');
+
   // 12. Promotion picker (restored game: White plays bxa8=N)
   await restore(page, { moves: ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'g8f6'], color: 'w', level: 'beginner', defensive: true, flipped: false });
   await waitYourMove(page);
   await sq(page, 'b7').click();
   await sq(page, 'a8').click();
   await page.waitForSelector('#promo:not([hidden])');
-  await page.click('#picks button[aria-label=knight]');
+  await page.click('#promo button[aria-label=knight]');
   await waitMoves(page, 10);
   assert.ok((await page.locator('#moves .mv').nth(8).textContent()).startsWith('bxa8=N'));
   await waitYourMove(page);
