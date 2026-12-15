@@ -29,19 +29,30 @@ your own device. The page is hosted on claude.ai, so only people it has
 been shared with can open it.
 
 * Click a piece and then a square, or drag the piece. Dots mark the legal
-  moves.
-* **You play** picks your colour. When you play Black, the engine moves
-  first.
-* **Strength** has five levels:
-  * Beginner, which looks one move ahead;
-  * Casual, which searches to depth 3;
-  * Club, which searches to depth 6;
-  * Strong, which thinks for 1 second a move;
-  * Full strength, which thinks for 3 seconds a move.
-* **Defensive mode** turns the defensive layer on or off. Off gives the
-  neutral engine.
-* **Take back** undoes your last move and the engine's reply. **Flip**
-  turns the board around.
+  moves, and pieces slide into place with a short sound. The speaker
+  button turns the sound off.
+* Under the board:
+  * **Take back** undoes your last move and the engine's reply.
+  * **Hint** draws an arrow for the move the engine would play in your
+    place.
+  * **Flip** turns the board around.
+  * **Resign** ends the game; it asks you to click twice.
+* The bars above and below the board show each side's captured pieces and
+  material lead. While the engine thinks, its bar shows a progress line.
+* **Moves** lists the game. Click a move, or use the arrow buttons or the
+  ← → Home End keys, to step through earlier positions. **Copy PGN** copies
+  the game for any chess program.
+* **Settings**:
+  * **You play** picks your colour. When you play Black, the engine moves
+    first.
+  * **Strength** has five levels:
+    * Beginner, which looks one half-move ahead;
+    * Casual, which searches 3 half-moves ahead;
+    * Club, which searches 6 half-moves ahead;
+    * Strong, which thinks for 1 second a move;
+    * Full, which thinks for 3 seconds a move.
+  * **Defensive mode** turns the defensive layer on or off. Off gives the
+    neutral engine.
 * The bar beside the board shows the engine's evaluation from White's side,
   and the panel shows the line it expects.
 * The game and the settings are remembered in your browser.
@@ -65,7 +76,12 @@ web/build.sh
 python3 -m http.server -d web/dist 8000
 ```
 
-Then open http://localhost:8000. `node web/test_node.js` tests the build.
+Then open http://localhost:8000.
+
+To test it:
+* `node web/test_node.js` tests the engine build;
+* `web/test_ui.js` plays through the page in a headless browser. It needs
+  Playwright; its header says how to run it.
 
 * `web/build.sh` compiles the engine with `TEKO_SINGLE_THREAD`, which runs
   each search on the calling thread instead of a thread pool.
