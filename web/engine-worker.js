@@ -1,0 +1,36 @@
+// Runs TekoEngine (WebAssembly, web/build.sh) off the page's main thread.
+// Messages in:  {id, cmd: 'state' | 'think' | 'newGame', args}
+// Messages out: {type: 'ready', version} once, then {id, result} or {id, error}
+importScripts('teko.js');
+
+let api = null;
+
+createTeko()
+  .then((M) => {
+    api = {
+      init: M.cwrap('teko_init', 'string', []),
+      newGame: M.cwrap('teko_new_game', null, []),
+      state: M.cwrap('teko_state', 'string', ['string']),
+      think: M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number']),
+    };
+    postMessage({ type: 'ready', version: api.init() });
+  })
+  .catch((err) => postMessage({ type: 'error', message: String(err) }));
+
+onmessage = (e) => {
+  const { id, cmd, args } = e.data;
+  if (!api) {
+    postMessage({ id, error: 'engine not ready' });
+    return;
+  }
+  try {
+    let result = null;
+    if (cmd === 'newGame') api.newGame();
+    else if (cmd === 'state') result = JSON.parse(api.state(args.moves));
+    else if (cmd === 'think')
+      result = JSON.parse(api.think(args.moves, args.movetime || 0, args.depth || 0, args.defensive ? 1 : 0));
+    postMessage({ id, result });
+  } catch (err) {
+    postMessage({ id, error: String(err) });
+  }
+};

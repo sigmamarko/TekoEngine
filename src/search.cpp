@@ -102,6 +102,16 @@ SearchResult run(const Position& pos, const SearchLimits& limits) {
 // ---------------------------------------------------------------------------
 // Threads
 // ---------------------------------------------------------------------------
+#ifdef TEKO_SINGLE_THREAD
+// Single-threaded build (WebAssembly without shared memory): there is one
+// search thread object and searches run synchronously on the caller's thread.
+SearchThread::SearchThread(size_t index) : idx(index) {
+    clear();
+    searching = false;
+}
+
+SearchThread::~SearchThread() {}
+#else
 SearchThread::SearchThread(size_t index) : idx(index) {
     clear();
     stdThread = std::thread(&SearchThread::idle_loop, this);
@@ -117,6 +127,7 @@ SearchThread::~SearchThread() {
     cv.notify_one();
     stdThread.join();
 }
+#endif
 
 void SearchThread::clear() {
     std::memset(mainHistory, 0, sizeof(mainHistory));
@@ -127,6 +138,16 @@ void SearchThread::clear() {
     evaluator.clear();
 }
 
+#ifdef TEKO_SINGLE_THREAD
+void SearchThread::start_searching() {
+    if (idx == 0) main_search();
+    else search();
+}
+
+void SearchThread::wait_for_search_finished() {}
+
+void SearchThread::idle_loop() {}
+#else
 void SearchThread::start_searching() {
     std::lock_guard<std::mutex> lk(mutex);
     searching = true;
@@ -150,10 +171,14 @@ void SearchThread::idle_loop() {
         else search();
     }
 }
+#endif
 
 ThreadPool::~ThreadPool() { set(0); }
 
 void ThreadPool::set(size_t n) {
+#ifdef TEKO_SINGLE_THREAD
+    n = std::min<size_t>(n, 1);
+#endif
     if (!threads.empty()) main()->wait_for_search_finished();
     for (SearchThread* th : threads) delete th;
     threads.clear();
@@ -257,8 +282,11 @@ void SearchThread::main_search() {
     }
 
     // In ponder or infinite mode we may not output a move before being told to.
+    // (A single-threaded build cannot be interrupted, so it returns at once.)
+#ifndef TEKO_SINGLE_THREAD
     while (!Threads.stop && (Threads.ponder || Threads.limits.infinite))
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
+#endif
 
     Threads.stop = true;
     for (SearchThread* th : Threads.threads)

@@ -38,6 +38,11 @@ void TranspositionTable::resize(size_t megabytes) {
 }
 
 void TranspositionTable::clear() {
+#ifdef TEKO_SINGLE_THREAD
+    std::memset(static_cast<void*>(table), 0, bucketCount * sizeof(Bucket));
+    generation8 = 0;
+    return;
+#endif
     // Clear in parallel for large tables
     size_t threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
     std::vector<std::thread> workers;

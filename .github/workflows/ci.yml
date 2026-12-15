@@ -37,3 +37,15 @@ jobs:
         run: ./build-san/teko_tests --skip-slow
       - name: Search smoke test under sanitizers
         run: ./build-san/teko bench 6 | tail -3
+
+  web:
+    # pinned: the Emscripten package (3.1.6) this build was tested with
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Emscripten
+        run: sudo apt-get update && sudo apt-get install -y emscripten
+      - name: Build the browser version (WebAssembly)
+        run: web/build.sh
+      - name: Test it under Node
+        run: node web/test_node.js

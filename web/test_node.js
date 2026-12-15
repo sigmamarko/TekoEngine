@@ -1,0 +1,64 @@
+// Headless test of the WebAssembly build: node web/test_node.js (after web/build.sh)
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const createTeko = require('./dist/teko.js');
+
+// Hand over the wasm bytes directly: this Emscripten version would otherwise
+// try Node's fetch() on a file path.
+const wasmBinary = fs.readFileSync(path.join(__dirname, 'dist', 'teko.wasm'));
+
+createTeko({ wasmBinary }).then((M) => {
+ try {
+  const init = M.cwrap('teko_init', 'string', []);
+  const state = (moves) => JSON.parse(M.cwrap('teko_state', 'string', ['string'])(moves));
+  const think = (moves, ms, depth, def) =>
+    JSON.parse(M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number'])(moves, ms, depth, def));
+
+  console.log('engine:', init());
+
+  // Start position: 20 legal moves, white to move, nothing special
+  let s = state('');
+  assert.strictEqual(s.ok, true);
+  assert.strictEqual(s.legal.length, 20);
+  assert.strictEqual(s.turn, 'w');
+  assert.strictEqual(s.status, 'playing');
+
+  // SAN history, castling and disambiguation
+  s = state('g1f3 g8f6 b1c3 b8c6 e2e4 e7e5 f1c4 f8c5 e1g1');
+  assert.deepStrictEqual(s.history, ['Nf3', 'Nf6', 'Nc3', 'Nc6', 'e4', 'e5', 'Bc4', 'Bc5', 'O-O']);
+  s = state('d2d4 d7d5 g1f3 g8f6');  // both knights can go to d2
+  assert.ok(s.legal.some((m) => m.san === 'Nbd2') && s.legal.some((m) => m.san === 'Nfd2'), 'file disambiguation');
+
+  // Illegal input is rejected
+  assert.strictEqual(state('e2e5').ok, false);
+
+  // Mate in one is found and reported
+  const scholar = 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6';
+  const t = think(scholar, 0, 4, 1);
+  assert.strictEqual(t.best, 'h5f7');
+  assert.strictEqual(t.san, 'Qxf7#');
+  assert.strictEqual(t.mate, 1);
+
+  // Game end detection
+  assert.strictEqual(state(scholar + ' h5f7').status, 'checkmate');
+  assert.strictEqual(state('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8').status, 'threefold');
+
+  // The book answers the opening instantly
+  const b = think('', 1000, 0, 1);
+  assert.strictEqual(b.book, true);
+
+  // A timed search from a middlegame position
+  const mid = 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6';
+  const t0 = Date.now();
+  const r = think(mid, 1000, 0, 1);
+  const ms = Date.now() - t0;
+  assert.ok(r.ok && r.depth >= 8, 'searches reasonably deep');
+  assert.ok(ms < 1600, 'respects the time limit');
+  console.log(`1 s search: depth ${r.depth}, ${r.nodes} nodes (${Math.round(r.nodes / ms)}k nps), ${r.san}, pv ${r.pv.join(' ')}`);
+  console.log('all tests passed');
+ } catch (e) {
+  console.error('TEST FAILURE:', e && e.message ? e.message : e);
+  process.exitCode = 1;
+ }
+});

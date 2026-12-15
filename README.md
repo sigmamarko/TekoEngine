@@ -18,8 +18,61 @@ every number below.
 | **Strength** | About 3,050–3,150 on Stockfish 16's limited-strength scale at 10s+0.1s. It scored 69% against Stockfish limited to 2800, 54% against 3000 and 44% against 3190. |
 | **Evaluation tuning** | +101 Elo [+73, +131], from Texel tuning on 445k positions |
 | **Defensive effect** | When defending a worse position against a stronger opponent, the defensive layer lowers the loss rate by **6.4 percentage points**. This is pooled over three tests, 95% CI [−11.9, −0.9]. |
-| **Reliability** | 0 time forfeits, illegal moves or crashes in 6,396 test games. CI runs the full test suite and a sanitizer build on every push. |
+| **Reliability** | 0 time forfeits, illegal moves or crashes in 6,396 test games. CI runs the full test suite, a sanitizer build and the browser build on every push. |
 | **Size** | About 5,700 lines of C++20 engine code, 1,300 lines of tests and 1,500 lines of test tooling |
+
+## Play it in your browser
+
+**[Play TekoEngine](https://claude.ai/artifact/X3kDuu4SNTh4DBC6Fn4XJX)** is a
+chessboard page with the engine compiled to WebAssembly. The engine runs on
+your own device. The page is hosted on claude.ai, so only people it has
+been shared with can open it.
+
+* Click a piece and then a square, or drag the piece. Dots mark the legal
+  moves.
+* **You play** picks your colour. When you play Black, the engine moves
+  first.
+* **Strength** has five levels:
+  * Beginner, which looks one move ahead;
+  * Casual, which searches to depth 3;
+  * Club, which searches to depth 6;
+  * Strong, which thinks for 1 second a move;
+  * Full strength, which thinks for 3 seconds a move.
+* **Defensive mode** turns the defensive layer on or off. Off gives the
+  neutral engine.
+* **Take back** undoes your last move and the engine's reply. **Flip**
+  turns the board around.
+* The bar beside the board shows the engine's evaluation from White's side,
+  and the panel shows the line it expects.
+* The game and the settings are remembered in your browser.
+
+The browser version is the same engine and opening book, with three
+differences: it searches on one thread, its hash table is 32 MB, and it has
+no tablebases. In testing under Node, a 1-second search reached depth 16
+at about 1.3 million positions a second.
+
+To build it yourself you need Emscripten. On Ubuntu 24.04:
+
+```bash
+sudo apt-get install emscripten
+```
+
+```bash
+web/build.sh
+```
+
+```bash
+python3 -m http.server -d web/dist 8000
+```
+
+Then open http://localhost:8000. `node web/test_node.js` tests the build.
+
+* `web/build.sh` compiles the engine with `TEKO_SINGLE_THREAD`, which runs
+  each search on the calling thread instead of a thread pool.
+* `web/teko_web.cpp` gives the page a small JSON API: legal moves in
+  algebraic notation, game status, and searches.
+* `web/engine-worker.js` runs the engine in a Web Worker, so the board stays
+  responsive while it thinks.
 
 ## What makes it defensive
 
@@ -192,6 +245,7 @@ tests/unit/                 C++ tests: perft, state consistency, evaluation, KPK
 tests/python/               python-chess tests: move generator fuzz, UCI, book, tablebases
 tests/data/                 only-move defence suite (200) and worse endgames (150)
 tools/                      match runner, test battery, data generation, tuner, reports
+web/                        browser version: build script, JSON API, worker, board page
 third_party/fathom/         Syzygy probing library (MIT licence)
 docs/                       DEFENSE.md (design), RESULTS.md (results), TESTING.md (how to test)
 .github/workflows/ci.yml    CI: build, tests, sanitizer build
@@ -215,6 +269,8 @@ it is built on. To get a binary that runs on other machines, add
 
 ## Using it
 
+The quickest way to play is the [browser version](#play-it-in-your-browser).
+For the full engine, with all threads and tablebases, use the UCI binary.
 TekoEngine speaks UCI, so it works in any chess GUI (Cute Chess, Arena,
 BanksiaGUI, Nibbler) and with lichess-bot. Useful commands outside a GUI:
 

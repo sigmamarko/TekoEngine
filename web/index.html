@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play TekoEngine</title>
+<meta name="claude:search" content="Play chess in the browser against TekoEngine, a defensive chess engine compiled to WebAssembly. Move pieces by clicking or dragging on a green tournament board in a walnut frame, choose your colour and the engine's strength, take moves back and follow its evaluation bar and move list. A chess computer, chess bot or play-chess page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#195039,#0d2a20);--panel:light-dark(#1f5f45,#143a2c);--panel2:light-dark(#286c51,#1b4838);--ink:#f3f6ee;--muted:light-dark(#cde0d2,#a7c1b1);--line:rgba(255,255,255,.16);--light:#eef0d1;--dark:#6f9a5c;--wood:#4b3121;--wood2:#3a2418;--accent:#ff8a5c;--accent-ink:#2a120a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:26px 16px 18px}
+h1{font:800 clamp(32px,5vw,48px)/1.05 Archivo,Inter,sans-serif;font-stretch:112%;margin:0;letter-spacing:-.01em}
+header p{margin:8px 0 0;color:var(--muted);max-width:62ch}
+main{display:grid;grid-template-columns:minmax(0,640px) minmax(270px,360px);gap:28px;justify-content:center;align-items:start;max-width:1240px;margin:0 auto;padding:0 16px 28px}
+@media(max-width:920px){main{grid-template-columns:minmax(0,640px)}}
+.frame{position:relative;display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:12px;background:var(--wood);border-radius:16px;box-shadow:inset 0 0 0 2px var(--wood2),0 22px 44px rgba(0,0,0,.35)}
+@media(max-width:520px){.frame{padding:7px;gap:6px;grid-template-columns:9px minmax(0,1fr);border-radius:10px}}
+.evalbar{position:relative;border-radius:5px;overflow:hidden;background:#242120}
+#evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f1e6;transition:height .45s ease}
+.flipped #evalfill{top:0;bottom:auto}
+.board{position:relative;display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));aspect-ratio:1/1;border-radius:4px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.sq{position:relative;display:grid;place-items:center}
+.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.l.last{background:#f1e489}.sq.d.last{background:#b3c34a}
+.sq.sel{box-shadow:inset 0 0 0 4px rgba(255,255,255,.85)}
+.sq.check::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(235,52,52,.95) 0,rgba(235,52,52,.5) 42%,rgba(235,52,52,0) 72%)}
+.sq.tgt::after{content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(18,44,28,.34);z-index:2}
+.sq.cap::after{content:'';position:absolute;inset:3%;border-radius:50%;border:5px solid rgba(18,44,28,.34);z-index:2}
+.sq.mine{cursor:grab}
+.pc{position:relative;z-index:1;width:92%;height:92%;display:block;pointer-events:none}
+.pc.lift{opacity:.3}
+.f{fill:var(--fill);stroke:var(--line2);stroke-width:3.2;stroke-linejoin:round}
+.dl{fill:none;stroke:var(--detail);stroke-width:3;stroke-linecap:round}
+.dd{fill:var(--detail)}
+.pc.w{--fill:#fbf8ef;--line2:#1f1f1c;--detail:#1f1f1c}
+.pc.b{--fill:#2a2724;--line2:#0f0e0d;--detail:#ece6d6}
+.rk,.fl{position:absolute;font:700 clamp(9px,1.5vw,12px)/1 Inter,sans-serif;z-index:2;pointer-events:none}
+.rk{top:5%;left:6%}.fl{bottom:5%;right:7%}
+.sq.l .rk,.sq.l .fl{color:#5b8749}.sq.d .rk,.sq.d .fl{color:#eef0d1}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;filter:drop-shadow(0 10px 12px rgba(0,0,0,.35))}
+.ghost .pc{width:100%;height:100%}
+.over{position:absolute;inset:12px 12px 12px 36px;display:grid;place-items:center;background:rgba(9,26,19,.6);border-radius:4px;z-index:20}
+@media(max-width:520px){.over{inset:7px 7px 7px 22px}}
+.over[hidden]{display:none}
+.card{background:var(--panel);border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.over .card{text-align:center;max-width:80%}
+.over .card h2{font:800 clamp(22px,3.4vw,30px)/1.1 Archivo,sans-serif;font-stretch:112%;margin:0 0 6px}
+.over .card p{margin:0 0 14px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.picks{display:flex;gap:8px;justify-content:center}
+.picks button{width:64px;height:64px;padding:4px;background:var(--light)}
+.picks .pc{width:100%;height:100%}
+aside{display:grid;gap:14px}
+.status{font:800 24px/1.15 Archivo,sans-serif;font-stretch:112%;margin:0}
+.info{margin:6px 0 0;color:var(--muted);font-size:15px;min-height:1.55em}
+.pv{margin:4px 0 0;color:var(--muted);font-size:14px;min-height:1.5em;overflow-wrap:anywhere}
+.dots span{animation:blink 1.2s infinite both}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.dots span{animation:none}#evalfill{transition:none}}
+.label{display:block;font-size:14px;font-weight:600;color:var(--muted);margin:0 0 6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#163a2b;border-color:var(--ink)}
+button,select{font:600 15px/1.2 Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 14px;cursor:pointer}
+button:hover{border-color:rgba(255,255,255,.35)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+select{width:100%;font-size:16px;margin-bottom:14px}
+:focus-visible{outline:3px solid #ffd24d;outline-offset:2px}
+.toggle{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.toggle input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:#0c2219;border:1px solid var(--line);position:relative;margin:0;cursor:pointer}
+.toggle input::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#9db3a5;transition:transform .2s}
+.toggle input:checked{background:var(--accent);border-color:var(--accent)}
+.toggle input:checked::after{transform:translateX(18px);background:#fff}
+.toggle b{display:block;font-weight:600}
+.toggle small{display:block;color:var(--muted);font-size:14px;line-height:1.4}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.row button{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:360px){.row{grid-template-columns:4fr 4fr 3fr;gap:6px}.row button{font-size:13px;padding:0 4px}}
+.moves{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:2px 12px;max-height:240px;overflow:auto;margin:0;font:500 15px/1.7 Inter,sans-serif}
+.moves .n{color:var(--muted);text-align:right}
+.moves .cur{color:#ffd24d;font-weight:700}
+.moves:empty::before{content:'No moves yet';color:var(--muted);grid-column:1/-1}
+footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Play TekoEngine</h1>
+  <p>A chess engine that would rather draw than lose, running right here in your browser. Pick a colour and a strength, then click or drag a piece to move.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <path id="base" class="f" d="M26 81 h48 q8 0 8 8 v4 H18 v-4 q0 -8 8 -8 z"/>
+  <symbol id="p-P" viewBox="0 0 100 100"><path class="f" d="M41 50 h18 q2 18 13 31 H28 q11 -13 13 -31 z"/><path class="f" d="M35 44 h30 l-3 7 H38 z"/><circle class="f" cx="50" cy="29" r="13"/><use href="#base"/></symbol>
+  <symbol id="p-R" viewBox="0 0 100 100"><path class="f" d="M34 44 h32 l5 37 H29 z"/><path class="f" d="M27 17 h10 v9 h8 v-9 h10 v9 h8 v-9 h10 v20 l-6 8 H33 l-6 -8 z"/><path class="dl" d="M32 37 h36"/><use href="#base"/></symbol>
+  <symbol id="p-B" viewBox="0 0 100 100"><path class="f" d="M41 58 h18 q2 12 12 23 H29 q10 -11 12 -23 z"/><path class="f" d="M35 51 h30 v8 H35 z"/><path class="f" d="M50 17 c-13 12 -18 23 -16 31 q1 3 3 3 h26 q2 0 3 -3 c2 -8 -3 -19 -16 -31 z"/><circle class="f" cx="50" cy="13" r="5.5"/><path class="dl" d="M46 28 l10 11"/><use href="#base"/></symbol>
+  <symbol id="p-N" viewBox="0 0 100 100"><path class="f" d="M31 81 C32 71 37 63 45 57 C40 59 34 62 29 61 C24 60 21 56 22 51 C23 47 27 45 31 42 C37 37 41 31 43 25 L44 14 L51 21 L57 12 L61 22 C74 28 81 45 78 61 C77 70 74 76 72 81 Z"/><circle class="dd" cx="45" cy="33" r="3.2"/><circle class="dd" cx="28" cy="52" r="1.9"/><path class="dl" d="M63 27 C71 38 73 53 69 70"/><use href="#base"/></symbol>
+  <symbol id="p-Q" viewBox="0 0 100 100"><path class="f" d="M30 70 h40 q1 6 8 11 H22 q7 -5 8 -11 z"/><path class="f" d="M29 61 h42 l-2 9 H31 z"/><path class="f" d="M29 61 L21 29 L34 45 L38 22 L46 43 L50 17 L54 43 L62 22 L66 45 L79 29 L71 61 Z"/><circle class="f" cx="21" cy="27" r="5"/><circle class="f" cx="38" cy="20" r="5"/><circle class="f" cx="50" cy="14" r="5"/><circle class="f" cx="62" cy="20" r="5"/><circle class="f" cx="79" cy="27" r="5"/><use href="#base"/></symbol>
+  <symbol id="p-K" viewBox="0 0 100 100"><path class="f" d="M31 70 h38 q1 6 8 11 H23 q7 -5 8 -11 z"/><path class="f" d="M30 61 h40 l-2 9 H32 z"/><path class="f" d="M30 61 C22 48 26 33 39 31 C45 30 48 33 50 37 C52 33 55 30 61 31 C74 33 78 48 70 61 Z"/><path class="f" d="M46 5 h8 v7 h7 v8 h-7 v10 h-8 v-10 h-7 v-8 h7 z"/><path class="dl" d="M50 40 V58"/><use href="#base"/></symbol>
+ </defs>
+</svg>
+
+<main>
+  <div class="frame" id="frame">
+    <div class="evalbar" id="evalbar" role="img" aria-label="Evaluation bar"><div id="evalfill"></div></div>
+    <div class="board" id="board" aria-label="Chess board"></div>
+    <div class="over" id="promo" hidden>
+      <div class="card"><h2>Promote to</h2><div class="picks" id="picks"></div></div>
+    </div>
+    <div class="over" id="result" hidden>
+      <div class="card"><h2 id="resultTitle">Game over</h2><p id="resultText"></p><div class="acts"><button class="primary" id="again">Play again</button><button id="view">See the board</button></div></div>
+    </div>
+  </div>
+
+  <aside>
+    <section class="card" aria-live="polite">
+      <p class="status" id="status">Loading TekoEngine…</p>
+      <p class="info" id="info"></p>
+      <p class="pv" id="pv"></p>
+    </section>
+
+    <section class="card">
+      <span class="label" id="colorLabel">You play</span>
+      <div class="seg" role="group" aria-labelledby="colorLabel">
+        <button id="asWhite" aria-pressed="true">White</button>
+        <button id="asBlack" aria-pressed="false">Black</button>
+      </div>
+      <label class="label" for="level">Strength</label>
+      <select id="level"></select>
+      <label class="toggle">
+        <input type="checkbox" id="defensive" checked>
+        <span><b>Defensive mode</b><small>Values a draw at +0.40 for itself and steers into drawish positions when worse. Switch off for the neutral engine.</small></span>
+      </label>
+      <div class="row">
+        <button class="primary" id="newGame">New game</button>
+        <button id="undo">Take back</button>
+        <button id="flip">Flip</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="label">Moves</span>
+      <div class="moves" id="moves"></div>
+    </section>
+  </aside>
+</main>
+
+<footer>TekoEngine runs entirely on your device as WebAssembly, on one thread. Pieces drawn for this page. Your game and settings are remembered in this browser.</footer>
+
+<script>
+{
+  const KEY = 'teko-play-v1';
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const LEVELS = [
+    { id: 'beginner', name: 'Beginner (looks 1 move ahead)', depth: 1 },
+    { id: 'casual', name: 'Casual (depth 3)', depth: 3 },
+    { id: 'club', name: 'Club (depth 6)', depth: 6 },
+    { id: 'strong', name: 'Strong (1 second a move)', movetime: 1000 },
+    { id: 'full', name: 'Full strength (3 seconds a move)', movetime: 3000 },
+  ];
+  const $ = (id) => document.getElementById(id);
+  const boardEl = $('board'), frameEl = $('frame');
+  const S = { moves: [], color: 'w', flipped: false, level: 'full', defensive: true,
+              st: null, sel: null, busy: false, ready: false, info: null, evalWhite: null,
+              failed: '', closed: null };
+
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d) {
+      if (Array.isArray(d.moves)) S.moves = d.moves.filter((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m));
+      if (d.color === 'w' || d.color === 'b') S.color = d.color;
+      if (LEVELS.some((l) => l.id === d.level)) S.level = d.level;
+      if (typeof d.defensive === 'boolean') S.defensive = d.defensive;
+      S.flipped = typeof d.flipped === 'boolean' ? d.flipped : S.color === 'b';
+    }
+  } catch (e) {}
+  const save = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, level: S.level,
+                                                 defensive: S.defensive, flipped: S.flipped }));
+    } catch (e) {}
+  };
+
+  // ---- engine worker ----------------------------------------------------
+  let seq = 0;
+  const pending = new Map();
+  const worker = new Worker('engine-worker.js');
+  const call = (cmd, args = {}) => new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, cmd, args });
+  });
+
+  // ---- board helpers ----------------------------------------------------
+  const FILES = 'abcdefgh';
+  const sqName = (i) => FILES[i % 8] + (Math.floor(i / 8) + 1);
+  const parseFen = (fen) => {
+    const b = new Array(64).fill(null);
+    fen.split(' ')[0].split('/').forEach((row, i) => {
+      let f = 0;
+      for (const ch of row) {
+        if (ch >= '1' && ch <= '8') f += +ch;
+        else b[(7 - i) * 8 + f++] = ch;
+      }
+    });
+    return b;
+  };
+  const pieceSvg = (p) =>
+    `<svg class="pc ${p === p.toUpperCase() ? 'w' : 'b'}" viewBox="0 0 100 100"><use href="#p-${p.toUpperCase()}"/></svg>`;
+  const turnAfter = (n) => (n % 2 ? 'b' : 'w');
+  const current = () => S.st || { fen: START, legal: [], turn: 'w', check: false, status: 'playing', history: [] };
+  const pieceAt = (name) => parseFen(current().fen)[FILES.indexOf(name[0]) + 8 * (+name[1] - 1)];
+  const fresh = () => S.st && S.st.history.length === S.moves.length;
+  const myTurn = () => S.ready && !S.busy && fresh() && S.st.status === 'playing' && turnAfter(S.moves.length) === S.color;
+  const targetsFrom = (from) => current().legal.filter((m) => m.uci.startsWith(from)).map((m) => m.uci.slice(2, 4));
+  const isMine = (p) => p && (S.color === 'w' ? p === p.toUpperCase() : p === p.toLowerCase());
+
+  function render() {
+    const st = current();
+    const pos = parseFen(st.fen);
+    const last = S.moves.length ? S.moves[S.moves.length - 1] : '';
+    const targets = S.sel ? targetsFrom(S.sel) : [];
+    const kingIdx = st.check ? pos.indexOf(st.turn === 'w' ? 'K' : 'k') : -1;
+    let html = '';
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const r = S.flipped ? row : 7 - row, f = S.flipped ? 7 - col : col, i = r * 8 + f, name = sqName(i), p = pos[i];
+        const cls = ['sq', (r + f) % 2 ? 'l' : 'd'];
+        if (last && (name === last.slice(0, 2) || name === last.slice(2, 4))) cls.push('last');
+        if (name === S.sel) cls.push('sel');
+        if (i === kingIdx) cls.push('check');
+        if (targets.includes(name)) cls.push(p ? 'cap' : 'tgt');
+        if (myTurn() && isMine(p)) cls.push('mine');
+        html += `<div class="${cls.join(' ')}" data-sq="${name}">` +
+          (col === 0 ? `<span class="rk">${r + 1}</span>` : '') +
+          (row === 7 ? `<span class="fl">${FILES[f]}</span>` : '') +
+          (p ? pieceSvg(p) : '') + '</div>';
+      }
+    }
+    boardEl.innerHTML = html;
+    frameEl.classList.toggle('flipped', S.flipped);
+  }
+
+  function renderEval() {
+    const e = S.evalWhite;
+    let pct = 50;
+    if (e) pct = e.mate ? (e.mate > 0 ? 100 : 0) : 100 / (1 + Math.exp(-e.cp / 300));
+    $('evalfill').style.height = pct.toFixed(1) + '%';
+    const txt = !e ? 'even' : e.mate ? `mate in ${Math.abs(e.mate)} for ${e.mate > 0 ? 'White' : 'Black'}`
+                : `${e.cp >= 0 ? '+' : '−'}${(Math.abs(e.cp) / 100).toFixed(2)} (White's view)`;
+    $('evalbar').setAttribute('aria-label', 'Evaluation: ' + txt);
+  }
+
+  function renderStatus() {
+    const st = S.st;
+    const status = $('status'), info = $('info'), pv = $('pv');
+    $('result').hidden = true;
+    if (S.failed) { status.textContent = S.failed; return; }
+    if (!S.ready) { status.textContent = 'Loading TekoEngine…'; return; }
+    const over = st && st.status !== 'playing';
+    if (over) {
+      const winner = st.turn === 'w' ? 'b' : 'w';
+      const titles = {
+        checkmate: winner === S.color ? 'You win!' : 'TekoEngine wins',
+        stalemate: 'Draw', threefold: 'Draw', fifty: 'Draw', material: 'Draw',
+      };
+      const texts = {
+        checkmate: 'Checkmate.', stalemate: 'Stalemate: no legal move, but not in check.',
+        threefold: 'The same position appeared three times.', fifty: 'Fifty moves without a capture or pawn move.',
+        material: 'Neither side has enough material to mate.',
+      };
+      status.textContent = titles[st.status];
+      $('resultTitle').textContent = titles[st.status];
+      $('resultText').textContent = texts[st.status];
+      $('result').hidden = S.closed === S.moves.join(' ');
+    } else if (S.busy) {
+      status.innerHTML = 'TekoEngine is thinking<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+    } else if (st && turnAfter(S.moves.length) === S.color) {
+      status.textContent = st.check ? 'Your move: you are in check' : 'Your move';
+    } else {
+      status.textContent = 'TekoEngine to move';
+    }
+    const r = S.info;
+    if (r && r.ok) {
+      const e = S.evalWhite;
+      const ev = !e ? '' : e.mate ? ` · mate in ${Math.abs(e.mate)}` : ` · ${e.cp >= 0 ? '+' : '−'}${(Math.abs(e.cp) / 100).toFixed(2)} for White`;
+      info.textContent = r.book ? `TekoEngine played ${r.san} from its opening book` :
+        `TekoEngine played ${r.san} · depth ${r.depth} · ${(r.nodes / 1000).toFixed(0)}k positions${ev}`;
+      pv.textContent = !r.book && r.pv.length > 1 ? 'Expected line: ' + r.pv.join(' ') : '';
+    } else {
+      info.textContent = '';
+      pv.textContent = '';
+    }
+  }
+
+  function renderMoves() {
+    const h = current().history;
+    let html = '';
+    for (let i = 0; i < h.length; i += 2) {
+      html += `<span class="n">${i / 2 + 1}.</span><span${i === h.length - 1 ? ' class="cur"' : ''}>${h[i]}</span>` +
+              `<span${i + 1 === h.length - 1 ? ' class="cur"' : ''}>${h[i + 1] || ''}</span>`;
+    }
+    const el = $('moves');
+    el.innerHTML = html;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function renderControls() {
+    $('asWhite').setAttribute('aria-pressed', S.color === 'w');
+    $('asBlack').setAttribute('aria-pressed', S.color === 'b');
+    $('level').value = S.level;
+    $('defensive').checked = S.defensive;
+    $('undo').disabled = !S.moves.length;
+  }
+
+  function renderAll() { render(); renderStatus(); renderMoves(); renderControls(); renderEval(); }
+
+  // ---- game flow ----------------------------------------------------------
+  // Brings S.st up to date with S.moves (repeats if the game changed meanwhile).
+  async function refresh() {
+    const key = S.moves.join(' ');
+    const st = await call('state', { moves: key });
+    if (key !== S.moves.join(' ')) return refresh();
+    if (!st.ok) { S.moves = []; return refresh(); }
+    S.st = st;
+    renderAll();
+  }
+
+  // Lets the engine move if it is its turn. Only one search runs at a time;
+  // if the game changes while it thinks (take back, new game), the answer is
+  // dropped and the engine looks again.
+  async function engineMove() {
+    if (!S.ready || S.busy) return;
+    S.busy = true;
+    let again = false;
+    try {
+      if (!fresh()) {
+        const key = S.moves.join(' ');
+        const st = await call('state', { moves: key });
+        if (key !== S.moves.join(' ')) { again = true; return; }
+        if (st.ok) S.st = st;
+      }
+      if (!fresh() || S.st.status !== 'playing' || turnAfter(S.moves.length) === S.color) return;
+      renderAll();
+      const lvl = LEVELS.find((l) => l.id === S.level) || LEVELS[4];
+      const before = S.moves.join(' ');
+      const engineColor = turnAfter(S.moves.length);
+      let r = null;
+      try {
+        r = await call('think', { moves: before, movetime: lvl.movetime || 0, depth: lvl.depth || 0, defensive: S.defensive });
+      } catch (e) { r = null; }
+      if (S.moves.join(' ') !== before) { again = true; return; }
+      if (r && r.ok) {
+        S.moves.push(r.best);
+        S.info = r;
+        const sign = engineColor === 'w' ? 1 : -1;
+        if (!r.book) S.evalWhite = r.mate ? { mate: sign * r.mate } : { cp: sign * r.score };
+        save();
+      }
+    } finally {
+      S.busy = false;
+    }
+    await refresh();
+    if (again) engineMove();
+  }
+
+  async function play(uci) {
+    S.sel = null;
+    S.moves.push(uci);
+    save();
+    await refresh();
+    engineMove();
+  }
+
+  function tryMove(from, to) {
+    const options = current().legal.filter((m) => m.uci.slice(0, 4) === from + to);
+    if (!options.length) return false;
+    if (options.length > 1) { showPromotion(from, to); return true; }
+    play(options[0].uci);
+    return true;
+  }
+
+  function showPromotion(from, to) {
+    const promo = $('promo');
+    $('picks').innerHTML = ['q', 'r', 'b', 'n'].map((p) =>
+      `<button data-p="${p}" aria-label="${{ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[p]}">` +
+      pieceSvg(S.color === 'w' ? p.toUpperCase() : p) + '</button>').join('');
+    promo.hidden = false;
+    promo.onclick = (e) => {
+      const btn = e.target.closest('button');
+      promo.hidden = true;
+      if (btn) play(from + to + btn.dataset.p);
+      else { S.sel = null; render(); }
+    };
+    $('picks').querySelector('button').focus();
+  }
+
+  // ---- pointer input: click a piece then a square, or drag ---------------
+  let drag = null;
+  boardEl.addEventListener('pointerdown', (e) => {
+    const sq = e.target.closest('.sq');
+    if (!sq || !myTurn()) return;
+    const name = sq.dataset.sq;
+    if (S.sel && S.sel !== name && targetsFrom(S.sel).includes(name)) { tryMove(S.sel, name); return; }
+    const p = pieceAt(name);
+    if (!isMine(p)) { S.sel = null; render(); return; }
+    S.sel = name;
+    render();
+    drag = { from: name, piece: p, x: e.clientX, y: e.clientY, size: sq.getBoundingClientRect().width, ghost: null };
+    boardEl.setPointerCapture(e.pointerId);
+  });
+  boardEl.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.ghost = document.createElement('div');
+      drag.ghost.className = 'ghost';
+      drag.ghost.style.width = drag.ghost.style.height = drag.size + 'px';
+      drag.ghost.innerHTML = pieceSvg(drag.piece);
+      document.body.appendChild(drag.ghost);
+      const pc = boardEl.querySelector(`[data-sq="${drag.from}"] .pc`);
+      if (pc) pc.classList.add('lift');
+    }
+    drag.ghost.style.transform = `translate(${e.clientX - drag.size / 2}px, ${e.clientY - drag.size / 2}px)`;
+  });
+  const endDrag = (e, cancelled) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!d.ghost) return;  // a click: keep the selection
+    d.ghost.remove();
+    const el = cancelled ? null : document.elementFromPoint(e.clientX, e.clientY);
+    const to = el && el.closest('.sq') ? el.closest('.sq').dataset.sq : null;
+    if (!(to && to !== d.from && tryMove(d.from, to))) render();
+  };
+  boardEl.addEventListener('pointerup', (e) => endDrag(e, false));
+  boardEl.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+  // ---- controls -----------------------------------------------------------
+  $('level').innerHTML = LEVELS.map((l) => `<option value="${l.id}">${l.name}</option>`).join('');
+  $('level').addEventListener('change', (e) => { S.level = e.target.value; save(); });
+  $('defensive').addEventListener('change', (e) => { S.defensive = e.target.checked; save(); });
+  const setColor = (c) => {
+    if (S.color === c) return;
+    S.color = c;
+    S.flipped = c === 'b';
+    S.sel = null;
+    save();
+    renderAll();
+    engineMove();
+  };
+  $('asWhite').addEventListener('click', () => setColor('w'));
+  $('asBlack').addEventListener('click', () => setColor('b'));
+  const newGame = async () => {
+    S.moves = [];
+    S.sel = null;
+    S.info = null;
+    S.evalWhite = null;
+    save();
+    await call('newGame');
+    await refresh();
+    engineMove();
+  };
+  $('newGame').addEventListener('click', newGame);
+  $('again').addEventListener('click', newGame);
+  $('view').addEventListener('click', () => { S.closed = S.moves.join(' '); $('result').hidden = true; });
+  $('undo').addEventListener('click', async () => {
+    if (!S.moves.length) return;
+    do S.moves.pop(); while (S.moves.length && turnAfter(S.moves.length) !== S.color);
+    S.sel = null;
+    S.info = null;
+    save();
+    await refresh();
+    engineMove();
+  });
+  $('flip').addEventListener('click', () => { S.flipped = !S.flipped; save(); renderAll(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { $('promo').hidden = true; S.sel = null; render(); }
+  });
+
+  worker.onmessage = (e) => {
+    const d = e.data;
+    if (d.type === 'ready') {
+      S.ready = true;
+      refresh().then(engineMove);
+      return;
+    }
+    if (d.type === 'error') { S.failed = 'The engine could not start: ' + d.message; renderStatus(); return; }
+    const p = pending.get(d.id);
+    if (!p) return;
+    pending.delete(d.id);
+    if (d.error) p.reject(new Error(d.error));
+    else p.resolve(d.result);
+  };
+  worker.onerror = () => { S.failed = 'The engine could not start in this browser.'; renderStatus(); };
+
+  renderAll();
+}
+</script>
+</body>
+</html>
