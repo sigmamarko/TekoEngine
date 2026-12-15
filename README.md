@@ -1,36 +1,205 @@
 # TekoEngine
 
-A UCI chess engine designed to be as hard to beat as possible. TekoEngine
-defaults to **never lose first**: a draw counts as almost as good as a win,
-and the engine plays on for a win only when it is clearly better.
+[![CI](https://github.com/sigmamarko/TekoEngine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sigmamarko/TekoEngine/actions/workflows/ci.yml)
 
-* **Defensive layer**: draw value, draw-aware evaluation, asymmetric king
-  safety and threat weights, mate-threat extension and panic time. A
-  paranoid search near its own king and quiet checks in quiescence are
-  available as options. Every part has its own UCI option, so it can be
-  measured against a neutral twin. See [docs/DEFENSE.md](docs/DEFENSE.md).
-* **Strong core**: bitboards with magic lookups, PVS with aspiration windows,
-  a lock-free transposition table, null move, LMR, futility and SEE pruning,
-  singular extensions, multi-threaded Lazy SMP search, and a Texel-tuned
-  hand-crafted evaluation.
-* **Endgame knowledge**: a KPK bitbase (exhaustively verified against
-  Syzygy), drawn-ending recognition, and Syzygy tablebase support with
-  longest-resistance play in lost endings.
-* **Solid opening book** built into the binary (Berlin, QGD, Slav, Caro-Kann).
+TekoEngine is a chess engine built to be as hard to beat as possible. It
+speaks the UCI protocol, so it plugs into any chess GUI. It defaults to
+**"never lose first"**: a draw counts as almost as good as a win, and the
+engine plays on for a win only when it is clearly better.
 
-The measured results (strength, loss rate, survival rate, only-move
-defence) are in [docs/RESULTS.md](docs/RESULTS.md). In short:
+This repository contains everything built for the project: the engine, its
+endgame knowledge, the tuned evaluation, and the tools and tests behind
+every number below.
 
-* about 3,050-3,150 on Stockfish's limited-strength scale at 10s+0.1s;
-* evaluation tuning gained +101 Elo;
-* when defending a worse position against a stronger opponent, the defensive
-  layer lowers the loss rate by about 6 percentage points
-  (pooled, 95% CI [−11.9, −0.9]);
-* zero time forfeits, illegal moves or crashes in 6,396 test games.
+## At a glance
+
+| | |
+|---|---|
+| **Strength** | About 3,050–3,150 on Stockfish 16's limited-strength scale at 10s+0.1s. It scored 69% against Stockfish limited to 2800, 54% against 3000 and 44% against 3190. |
+| **Evaluation tuning** | +101 Elo [+73, +131], from Texel tuning on 445k positions |
+| **Defensive effect** | When defending a worse position against a stronger opponent, the defensive layer lowers the loss rate by **6.4 percentage points**. This is pooled over three tests, 95% CI [−11.9, −0.9]. |
+| **Reliability** | 0 time forfeits, illegal moves or crashes in 6,396 test games. CI runs the full test suite and a sanitizer build on every push. |
+| **Size** | About 5,700 lines of C++20 engine code, 1,300 lines of tests and 1,500 lines of test tooling |
+
+## What makes it defensive
+
+The defensive layer sits on top of a strong conventional engine. Each part
+has its own UCI option, and `DefensiveMode=false` switches all of them off.
+That gives an otherwise identical **neutral twin**, which every feature was
+measured against.
+
+**On by default:**
+
+* **Draw value (+0.40).** Every draw is worth +0.40 pawns to the engine:
+  repetition, stalemate, the 50-move rule, dead positions and tablebase
+  draws. The engine therefore takes a safe draw unless it is clearly better.
+* **Draw-aware evaluation.** The score is pulled toward the draw value in
+  proportion to how drawish the position is: opposite-coloured bishops, rook
+  endings with pawns on one wing, locked pawn chains, missing queens and so
+  on. When worse, the engine steers into fortress-like positions; when
+  better, it avoids them. The idea comes from Lc0's win/draw/loss contempt.
+* **Asymmetric weights.** Danger to its own king counts 125%, the
+  opponent's threats 120%, the opponent's passed pawns 115% and the
+  opponent's mobility 110%. This produces prophylaxis and restraint.
+* **Mate-threat extension.** If passing the move would get the engine mated,
+  it searches that position deeper.
+* **Panic time.** When the score drops between iterations, the engine thinks
+  up to 2.5× longer, never past its hard time limit.
+* **Endgame safety.** A KPK bitbase, recognition of drawn endings, and
+  Syzygy tablebases. In lost tablebase endings it plays the move with the
+  **longest resistance**.
+* **Solid opening book.** As Black: Berlin, Queen's Gambit Declined, Slav
+  and Caro-Kann. As White: the Queen's Gambit and fianchetto systems.
+
+**Available but off by default:** *paranoid search* never prunes the
+opponent's attacking tries near the engine's own king, and *quiescence
+checks* search quiet checks at the edge of the search. Both are good ideas
+on paper, but they slow the search by about 30% and cost more than they save
+(see [How it was built](#how-it-was-built)).
+
+Design and research notes are in [docs/DEFENSE.md](docs/DEFENSE.md).
+
+## How it was built
+
+The project went through these phases, and the commit history on `main`
+follows the same order.
+
+1. **Research.** The sources pointed to several levers:
+   * draw scores ("contempt") decide when an engine accepts a draw;
+   * Lc0's WDL contempt shows that draw *probability*, not just the score,
+     should drive draw-seeking;
+   * asymmetric evaluation, as in Komodo's "Defensive" personality and the
+     Rodent engine;
+   * mate-threat extensions;
+   * fortress detection (Guid and Bratko);
+   * tablebases for perfect endgames;
+   * Stockfish's testing methods: unbalanced "UHO" openings and pentanomial
+     statistics.
+
+   Nobody can certify "the most defensive engine in the world", so the goal
+   became making defensiveness **measurable**: the loss rate, the survival
+   rate from worse positions, and an only-move defence suite.
+2. **Board and move generation.** This covers:
+   * bitboards with magic lookups, found at start-up with a fixed seed;
+   * make/unmake with incremental Zobrist keys;
+   * static exchange evaluation (SEE), repetition and the 50-move rule.
+
+   Move counts are exact on 21 standard perft positions, including all
+   119,060,324 positions at depth 6 from the start. Legal moves agree with
+   python-chess on 100,000 random positions.
+3. **Search and UCI.** This covers:
+   * principal variation search with aspiration windows, and quiescence search;
+   * a lock-free transposition table;
+   * staged move ordering with history heuristics;
+   * null move, late-move reductions, futility and SEE pruning, singular extensions;
+   * a time manager and Lazy SMP multi-threading;
+   * the full UCI protocol, plus `bench`, `perft` and `eval` commands.
+4. **Evaluation and endgame knowledge.** The evaluation is tapered between
+   middlegame and endgame and has 575 tunable weights. They cover material
+   and piece-square tables (starting from PeSTO), mobility, pawn structure,
+   passed pawns, king safety and threats. The endgame module includes:
+   * a KPK bitbase built at start-up, checked against Syzygy on every legal
+     position with 0 mismatches;
+   * specialised evaluation for KXK, KBNK, KRKP, KQKR and others;
+   * scaling for drawn endings: wrong rook pawn, Philidor defence,
+     opposite-coloured bishops, queen against a rook fortress.
+5. **Opening book and tablebases.** The 55-line built-in repertoire is
+   checked so that every line leaves the book side no worse than −0.50 by
+   Stockfish's assessment. Syzygy support comes through the MIT-licensed
+   Fathom library, and is tested by holding drawn endings against Stockfish.
+6. **Tuning.** The engine played 16,000 self-play games, producing 1.2 million
+   positions. Stockfish scored 450,000 of them, and a Texel tuner fitted all
+   575 weights with the Adam optimiser. Result: **+101 Elo** over the
+   starting values.
+7. **Designing the defensive layer.** The first version had every defensive
+   feature switched on, and it **lost more** than its neutral twin
+   (−33 Elo). Paranoid search and quiescence checks had made the search 30%
+   slower. Three sets of measurements found the best combination:
+   * screening each feature on its own;
+   * comparing candidate configurations;
+   * defending the worse side of unbalanced openings against Stockfish.
+
+   Those two features became opt-in, and the rest became the default. In
+   ablations, every remaining feature pointed the same way: switching off
+   any one of them raised the loss rate by 3–7 points.
+8. **Final battery.** A strength ladder, head-to-head games against the
+   neutral twin, and defence tests against a stronger Stockfish at
+   10s+0.1s. Across the whole project, 6,396 test games were recorded.
+
+## Results
+
+Every number, with its method, is in [docs/RESULTS.md](docs/RESULTS.md). The
+opponent is Stockfish 16 with `UCI_LimitStrength`. Brackets are 95%
+confidence intervals.
+
+**Strength** (final engine, 10s+0.1s, 60 games per level)
+
+| Opponent | W / D / L | Score |
+|---|---|---|
+| Stockfish limited to 2800 | +31 =21 −8 | 69.2% |
+| Stockfish limited to 3000 | +15 =35 −10 | 54.2% |
+| Stockfish limited to 3190 | +10 =33 −17 | 44.2% |
+
+Two threads beat one thread by +31 Elo [0, +63].
+
+**Defence:** the defensive engine against its neutral twin. Both play the
+same openings against Stockfish limited to 3190, which is slightly stronger
+than TekoEngine.
+
+| Test | Loss rate, defensive vs neutral | Paired difference |
+|---|---|---|
+| Worse side of UHO openings, 5s+0.05s | 51.8% vs 61.0% | −9.2 pp [−17.1, −1.4] |
+| Worse side of UHO openings, 10s+0.1s | 58.7% vs 57.3% | +1.3 pp [−9.8, +12.5] |
+| Worse endgames, 10s+0.1s | 50.0% vs 58.3% | −8.3 pp [−19.1, +2.4] |
+| **Pooled over the three defence tests** | | **−6.4 pp [−11.9, −0.9]** |
+| Balanced openings, 10s+0.1s | 40.0% vs 38.3% | +1.7 pp [−10.6, +13.9] |
+
+Head to head, the defensive engine scores −9 Elo [−30, +13] against the
+neutral twin, with 80% draws. It mostly turns decisive games into draws.
+
+**What this means.** When TekoEngine defends a worse position against a
+stronger opponent, the defensive layer saves games. The effect is clear in
+fast games and in endgames, but was not detectable from 10-second opening
+positions. From equal positions it neither helps nor hurts. Raw strength
+remains the biggest defence of all; tuning alone was worth +101 Elo.
+
+**Correctness**
+
+| Check | Result |
+|---|---|
+| Perft: 21 positions, plus depth 6 from the start | exact |
+| Move generation vs python-chess (100,000 random positions) | 0 differences |
+| KPK bitbase vs Syzygy (every legal position) | 0 mismatches |
+| UCI conformance: mates, clock handling, ponder, stop | pass |
+| Book exits (Stockfish, depth 16) | all ≥ −0.50 |
+| Drawn tablebase endings against Stockfish; longest resistance when lost | pass |
+| Time forfeits, illegal moves or crashes in 6,396 games | 0 |
+
+## Project layout
+
+```
+src/                        the engine (C++20)
+  bitboard, position, movegen   board representation, make/unmake, move generation
+  search, movepick, tt          search, move ordering, transposition table
+  timeman                       time management
+  eval, params                  evaluation; its 575 tuned weights are in params_values.inc
+  endgame, tb                   KPK bitbase, endgame rules, Syzygy probing
+  defense                       settings of the defensive layer
+  book                          built-in opening book (compiled from book/solid.txt)
+  uci, datagen                  UCI protocol; self-play data generation for tuning
+book/solid.txt              the opening repertoire
+tests/unit/                 C++ tests: perft, state consistency, evaluation, KPK vs Syzygy
+tests/python/               python-chess tests: move generator fuzz, UCI, book, tablebases
+tests/data/                 only-move defence suite (200) and worse endgames (150)
+tools/                      match runner, test battery, data generation, tuner, reports
+third_party/fathom/         Syzygy probing library (MIT licence)
+docs/                       DEFENSE.md (design), RESULTS.md (results), TESTING.md (how to test)
+.github/workflows/ci.yml    CI: build, tests, sanitizer build
+```
 
 ## Building
 
-Requires CMake 3.16+ and a C++20 compiler (GCC 11+ or Clang 14+).
+You need CMake 3.16+ and a C++20 compiler (GCC 11+ or Clang 14+).
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -40,8 +209,9 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ```
 
-The binary is `build/teko`. For a binary that runs on other machines, add
-`-DTEKO_NATIVE=OFF` (the default optimises for the build machine).
+The binary is `build/teko`. The default build is optimised for the machine
+it is built on. To get a binary that runs on other machines, add
+`-DTEKO_NATIVE=OFF` to the first command.
 
 ## Using it
 
@@ -57,7 +227,7 @@ echo -e "position startpos\ngo depth 15\nquit" | ./build/teko
 ```
 
 `eval` prints the evaluation of the current position, `d` prints the board,
-and `perft N` counts move paths.
+and `perft N` counts the move paths N plies deep.
 
 ### Options
 
@@ -74,15 +244,16 @@ and `perft N` counts move paths.
 | `DrawPull` | 50 | Strength (%) of the draw-aware evaluation |
 | `OwnKingSafety` | 125 | Weight (%) of danger to the engine's own king |
 | `OppThreats` / `OppPassers` / `OppMobility` | 120 / 115 / 110 | Weight (%) of the opponent's threats, passed pawns and mobility |
-| `ParanoidSearch` | false | No pruning of the opponent's attacking tries near our king (costs speed; off by default) |
+| `ParanoidSearch` | false | No pruning of the opponent's attacking tries near our king (costs speed) |
 | `MateThreatExtension` | true | Extend when a null move reveals a mate threat |
-| `QSearchChecks` | false | Quiet checks at the first quiescence ply (costs speed; off by default) |
+| `QSearchChecks` | false | Quiet checks at the first quiescence ply (costs speed) |
 | `PanicTime` | true | Spend more time when the score drops |
 
-To make the engine play for a win more often, lower `DrawValue` (0 is
-neutral; negative values avoid draws).
+To make the engine play for a win more often, lower `DrawValue`: 0 is
+neutral, and negative values avoid draws. For perfect endgame defence,
+download the 5-6 piece Syzygy tables and set `SyzygyPath`.
 
-## Testing
+## Testing and reproducing the results
 
 ```bash
 tools/fetch_assets.sh
@@ -92,16 +263,88 @@ tools/fetch_assets.sh
 ctest --test-dir build --output-on-failure
 ```
 
-The first command downloads test books, the 3-4 piece Syzygy tables and
-Stockfish. The second runs the unit tests, perft, the python-chess move
-generator fuzz test, UCI conformance, book and tablebase tests.
-[docs/TESTING.md](docs/TESTING.md) describes the match and defence
-benchmarks (`tools/match.py`, `tools/defense_suite.py`) and how the
-evaluation is tuned (`tools/gen_tuning_data.py`, `teko-tune`).
+The first command downloads the test books, the 3-4 piece Syzygy tables and
+Stockfish. The second runs:
+* unit tests and perft;
+* the python-chess move-generator fuzz test;
+* UCI conformance;
+* the book and tablebase tests.
 
-## Credits
+Matches run through `tools/match.py`, which reports pentanomial Elo, loss
+rate and survival rate. The whole battery behind the results above is one
+command, plus one to summarise it:
 
-* Initial piece-square values: PeSTO by Ronald Friederich (Chess Programming Wiki).
-* Syzygy probing: [Fathom](https://github.com/jdart1/Fathom) (MIT licence, in `third_party/fathom`).
-* Many techniques are described on the [Chess Programming Wiki](https://www.chessprogramming.org);
-  testing methodology follows Stockfish's Fishtest (pentanomial statistics, UHO openings).
+```bash
+OPP=3190 STAGES="ladder h2h balanced uho endgame suite smp" tools/run_battery.sh build/teko runs/final
+```
+
+```bash
+tools/report.py runs/final
+```
+
+[docs/TESTING.md](docs/TESTING.md) explains each stage. It also covers the
+only-move defence suite (`tools/defense_suite.py`) and the draw analysis
+(`tools/analyze_draws.py`).
+
+## Tuning the evaluation
+
+```bash
+tools/gen_tuning_data.py selfplay --games 16000 --procs 4 --nodes 5000
+```
+
+```bash
+tools/gen_tuning_data.py label data/selfplay_*.txt --out data/labeled.txt
+```
+
+```bash
+build/teko-tune data/labeled.txt --epochs 30 --result-weight 0.3 --out src/params_values.inc
+```
+
+These three commands:
+1. play self-play games and keep quiet positions;
+2. score the positions with Stockfish;
+3. fit every evaluation weight and rewrite `src/params_values.inc`.
+
+Rebuild afterwards.
+
+## Limitations and next steps
+
+* "The most defensive engine in the world" cannot be proven. What *is*
+  shown is a measurable drop in losses when defending, and full-strength
+  Stockfish is still far stronger.
+* The defensive benefit shows up when the engine is worse. From equal
+  positions it is neutral.
+* Only the 3-4 piece Syzygy tables were available for testing.
+* Next steps:
+  * calibrate the drawishness estimate against real draw rates, using the
+    self-play data;
+  * test at longer time controls;
+  * test with 5-6 piece tables;
+  * add a neural-network (NNUE) evaluation, which would be the biggest
+    strength gain.
+* TekoEngine itself has no licence file yet. Choose one before publishing.
+
+## Credits and licences
+
+* **Starting piece-square values:** PeSTO by Ronald Friederich (Chess
+  Programming Wiki).
+* **Syzygy probing:** [Fathom](https://github.com/jdart1/Fathom), MIT
+  licence, included in `third_party/fathom` with its licence.
+* **Test opponent and position labelling:** Stockfish 16. Test opening books
+  come from [official-stockfish/books](https://github.com/official-stockfish/books),
+  and the test tablebases from python-chess's test data. Both are downloaded
+  by `tools/fetch_assets.sh` and not included in this repository.
+* **Test framework:** [python-chess](https://github.com/niklasf/python-chess)
+  for matches and as a move-generation oracle.
+* **Research:**
+  * Chess Programming Wiki on [contempt](https://www.chessprogramming.org/Contempt_Factor),
+    [draws](https://www.chessprogramming.org/Draw),
+    [asymmetric evaluation](https://www.chessprogramming.org/Asymmetric_Evaluation)
+    and [king safety](https://www.chessprogramming.org/King_Safety);
+  * Lc0 on WDL contempt ([GM Matthew Sadler](https://lczero.org/blog/2024/03/gm-matthew-sadler-on-wdl-contempt),
+    [implementation](https://draft.lczero.org/blog/2023/07/the-lc0-v0.30.0-wdl-rescale/contempt-implementation));
+  * [mate-threat extensions](https://talkchess.com/viewtopic.php?p=227568);
+  * [Optimizing Selective Search in Chess](https://arxiv.org/pdf/1009.0550);
+  * Guid and Bratko, [Detecting Fortresses in Chess](https://ev.fe.uni-lj.si/1-2-2012/Guid.pdf);
+  * [Fishtest mathematics](https://official-stockfish.github.io/docs/fishtest-wiki/Fishtest-Mathematics.html);
+  * Stefan Pohl's [UHO openings](https://www.sp-cc.de/uho_2024.htm).
