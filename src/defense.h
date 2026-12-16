@@ -21,11 +21,13 @@ struct DefenseConfig {
     // drawishness of the position in [0, 1]. alpha in percent.
     int drawPull = 50;
 
-    // Asymmetric weights, in percent (100 = symmetric).
-    int ownKingSafety = 125;  // danger to the engine's own king
-    int oppThreats = 120;     // opponent's threats against the engine's pieces
-    int oppPassers = 115;     // opponent's passed pawns
-    int oppMobility = 110;    // opponent's piece mobility (restraint)
+    // Asymmetric weights, in percent (100 = symmetric). Raised in round 2 from
+    // 125/120/115/110: the stronger caution lost no more often when defending
+    // (docs/RESULTS.md, section 6).
+    int ownKingSafety = 175;  // danger to the engine's own king
+    int oppThreats = 160;     // opponent's threats against the engine's pieces
+    int oppPassers = 145;     // opponent's passed pawns
+    int oppMobility = 130;    // opponent's piece mobility (restraint)
 
     // Paranoid search and quiescence checks are available but off by default:
     // measured at real time controls they slow the search more than they help

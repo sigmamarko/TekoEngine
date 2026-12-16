@@ -23,7 +23,7 @@ to CCRL at longer time controls, so treat the Elo labels as rough.
 | UCI conformance (python-chess): mates in 1-3 found at the exact distance, `movetime`, 2-second clock game, stop/infinite, ponder, no-move positions | pass |
 | Book: every line legal, every exit ≥ −0.50 for the book side (Stockfish depth 16) | pass |
 | Tablebases: holds drawn KRvKB/KRvKN/KQvKQ endings against Stockfish; longest resistance (maximal DTZ) in lost KQvKR | pass |
-| Time forfeits, illegal moves or crashes by TekoEngine in all 6,396 recorded match games below | **0** (Stockfish lost on time 5 times in 5-second games) |
+| Time forfeits, illegal moves or crashes by TekoEngine in all 9,876 recorded match games below | **0** (Stockfish lost on time 10 times in 5-second games) |
 
 ## 2. Strength
 
@@ -181,7 +181,7 @@ the defensive layer does not hurt tactical defence.
 
 ## 5. Conclusions
 
-Three independent tests had TekoEngine defend a worse position against a
+Four independent tests had TekoEngine defend a worse position against a
 stronger opponent. Defensive minus neutral loss rate in each:
 
 | Test | Loss rate difference [95% CI] |
@@ -189,12 +189,14 @@ stronger opponent. Defensive minus neutral loss rate in each:
 | UHO openings, 5s+0.05s (400 defensive games vs 200 neutral) | −9.2 pp [−17.1, −1.4] |
 | UHO openings, 10s+0.1s (150 vs 150) | +1.3 pp [−9.8, +12.5] |
 | Worse endgames, 10s+0.1s (120 vs 120) | −8.3 pp [−19.1, +2.4] |
-| **Pooled (inverse-variance)** | **−6.4 pp [−11.9, −0.9]** |
+| Fresh UHO openings and worse endgames, 5s+0.05s (520 vs 520, section 6) | −5.0 pp [−10.9, +0.9] |
+| **Pooled (inverse-variance)** | **−5.7 pp [−9.8, −1.7]** |
 
 * **When defending a worse position, the defensive layer loses less often.**
   The pooled reduction is about 6 percentage points of loss rate, and it is
   statistically significant. The effect was clearest in fast games and in
-  endgames. In UHO openings at 10s+0.1s it was not detectable.
+  endgames. In UHO openings at 10s+0.1s it was not detectable. The fourth
+  test, run later on positions not used before, repeated the result.
 * **From equal positions it changes little.** Against the neutral twin and
   against Stockfish from balanced openings, the differences are within
   noise: −9 Elo, and +1.7 pp loss rate. Draw-seeking turns some wins and some
@@ -216,3 +218,88 @@ What would make TekoEngine more defensive still:
 * use the 5-6 piece Syzygy tables (download them and set `SyzygyPath`);
 * add a neural-network evaluation, the biggest strength gain available,
   which helps defence most.
+
+Section 6 tried the simplest lever first: turning the existing dials further.
+
+## 6. Round 2: more caution
+
+The question was whether TekoEngine can be made more defensive still by
+turning its defensive dials further. The test is the same as in the
+ablations: the worse side of UHO openings against Stockfish limited to 3190,
+at 5s+0.05s. The engine build is current, so the default was measured again
+as the baseline. The weights are listed as OwnKingSafety / OppThreats /
+OppPassers / OppMobility, in percent.
+
+**Stage 1: screening.** 200 openings (seed 11), each setting paired against
+the default:
+
+| Setting | W / D / L | Loss rate | vs default (paired, 95% CI) |
+|---|---|---|---|
+| default: 125/120/115/110, DrawPull 50 | +23 =68 −109 | 54.5% | (reference) |
+| a2: 150/140/130/120 | +16 =70 −114 | 57.0% | +2.5 pp [−7.1, +12.1] |
+| a3: 175/160/145/130 | +14 =83 −103 | 51.5% | −3.0 pp [−13.1, +7.1] |
+| p80: DrawPull 80 | +15 =70 −115 | 57.5% | +3.0 pp [−6.8, +12.8] |
+| a2p80: a2 and DrawPull 80 | +32 =69 −99 | 49.5% | −5.0 pp [−14.6, +4.6] |
+
+No difference was significant. The best setting, a2p80, went forward, with
+a3 as the fallback.
+
+**Stage 2: confirmation on positions the screening had not used.**
+
+* Fresh games: two new sets of 200 UHO openings (seeds 12 and 13) and the
+  120 worse endgames of `tests/data/endgame_defense.epd`, all at 5s+0.05s.
+  That is 520 paired games per configuration.
+* Head to head: 200 games against the default from balanced openings.
+* The rule was fixed in advance. A candidate is adopted only if it loses no
+  more often than the default on the fresh games, and is not significantly
+  weaker head to head.
+
+| Configuration | UHO seed 12 | UHO seed 13 | Worse endgames | Losses of 520 | Loss rate vs default (paired) |
+|---|---|---|---|---|---|
+| default | +16 =72 −112 | +14 =81 −105 | +1 =46 −73 | 290 (55.8%) | (reference) |
+| a2p80 | +25 =65 −110 | +21 =68 −111 | +0 =38 −82 | 303 (58.3%) | +2.5 pp [−3.4, +8.4] |
+| a3 | +17 =76 −107 | +18 =69 −113 | +3 =49 −68 | 288 (55.4%) | −0.4 pp [−6.0, +5.2] |
+| neutral twin | +16 =56 −128 | +25 =63 −112 | +3 =41 −76 | 316 (60.8%) | +5.0 pp [−0.9, +10.9] |
+
+| Head to head against the default | Result | Elo |
+|---|---|---|
+| a2p80 | +12 =151 −37 | **−44** [−66, −22] |
+| a3 | +15 =159 −26 | −19 [−41, +2] |
+
+What this shows:
+
+* **The screening winner was luck.** On fresh positions a2p80 lost more
+  often than the default, and head to head it was clearly weaker. Over all
+  720 paired games, screening included, it came out level: +0.4 pp
+  [−4.6, +5.4]. Raising the weights and pulling harder toward draws, both
+  at once, bends the evaluation far enough to cost strength.
+* **a3 passed the rule, narrowly.**
+  * It lost no more often than the default: −0.4 pp on the fresh games, and
+    −1.1 pp [−6.0, +3.8] over all 720.
+  * Head to head it was not significantly weaker. At −19 Elo it was close
+    to the line, so it may be slightly weaker against equal opposition.
+* **No setting saved measurably more games than the old default.** The
+  defaults from section 3 were already close to the best that these dials
+  can reach.
+* **The neutral twin lost more often again.** On the same fresh games it
+  lost 5.0 points more often than the old default (the fourth test in
+  section 5). Against the new default the gap was 5.4 points
+  [−0.6, +11.4].
+
+**Decision.** a3's weights (175/160/145/130) became the new default. DrawValue
+40 and DrawPull 50 are unchanged.
+
+The new default is the more cautious engine by construction:
+
+* danger to its own king counts 75% more than the same danger to the
+  opponent's king;
+* the opponent's threats, passed pawns and mobility count 60%, 45% and 30%
+  more.
+
+It holds worse positions as well as the old default, but not measurably
+better. One side effect: the engine's own score is more pessimistic about
+its side than before, for example −1.43 instead of −0.83 in the same
+middlegame.
+
+Round 2 added 3,480 games. TekoEngine had 0 time losses, illegal moves or
+crashes in them, and Stockfish lost on time 5 times.

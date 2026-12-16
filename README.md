@@ -17,8 +17,8 @@ every number below.
 |---|---|
 | **Strength** | About 3,050–3,150 on Stockfish 16's limited-strength scale at 10s+0.1s. It scored 69% against Stockfish limited to 2800, 54% against 3000 and 44% against 3190. |
 | **Evaluation tuning** | +101 Elo [+73, +131], from Texel tuning on 445k positions |
-| **Defensive effect** | When defending a worse position against a stronger opponent, the defensive layer lowers the loss rate by **6.4 percentage points**. This is pooled over three tests, 95% CI [−11.9, −0.9]. |
-| **Reliability** | 0 time forfeits, illegal moves or crashes in 6,396 test games. CI runs the full test suite, a sanitizer build and the browser build on every push. |
+| **Defensive effect** | When defending a worse position against a stronger opponent, the defensive layer lowers the loss rate by **5.7 percentage points**. This is pooled over four tests, 95% CI [−9.8, −1.7]. |
+| **Reliability** | 0 time forfeits, illegal moves or crashes in 9,876 test games. CI runs the full test suite, a sanitizer build and the browser build on every push. |
 | **Size** | About 5,700 lines of C++20 engine code, 1,300 lines of tests and 1,500 lines of test tooling |
 
 ## Play it in your browser
@@ -119,9 +119,11 @@ measured against.
   endings with pawns on one wing, locked pawn chains, missing queens and so
   on. When worse, the engine steers into fortress-like positions; when
   better, it avoids them. The idea comes from Lc0's win/draw/loss contempt.
-* **Asymmetric weights.** Danger to its own king counts 125%, the
-  opponent's threats 120%, the opponent's passed pawns 115% and the
-  opponent's mobility 110%. This produces prophylaxis and restraint.
+* **Asymmetric weights.** Danger to its own king counts 175%, the
+  opponent's threats 160%, the opponent's passed pawns 145% and the
+  opponent's mobility 130%. This produces prophylaxis and restraint. As a
+  side effect, the engine's own score is cautious: it rates its side lower
+  than a neutral engine would.
 * **Mate-threat extension.** If passing the move would get the engine mated,
   it searches that position deeper.
 * **Panic time.** When the score drops between iterations, the engine thinks
@@ -205,7 +207,19 @@ follows the same order.
    any one of them raised the loss rate by 3–7 points.
 8. **Final battery.** A strength ladder, head-to-head games against the
    neutral twin, and defence tests against a stronger Stockfish at
-   10s+0.1s. Across the whole project, 6,396 test games were recorded.
+   10s+0.1s. By this point, 6,396 test games had been recorded.
+9. **Round 2: more caution.** The aim was to make it more defensive still.
+   * Four stronger settings were screened, and the two best were retested
+     on 520 positions they had not seen.
+   * The screening winner, a stronger draw pull plus higher weights, turned
+     out to be luck: on fresh positions it lost more often, and it was
+     44 Elo weaker.
+   * Raising only the asymmetric weights, to 175/160/145/130, lost no more
+     often than before. These weights became the default.
+
+   The engine is now more cautious by design. None of the settings saved
+   measurably more games, so the earlier defaults were already near the
+   best these dials allow. The round added 3,480 games.
 
 ## Results
 
@@ -232,7 +246,8 @@ than TekoEngine.
 | Worse side of UHO openings, 5s+0.05s | 51.8% vs 61.0% | −9.2 pp [−17.1, −1.4] |
 | Worse side of UHO openings, 10s+0.1s | 58.7% vs 57.3% | +1.3 pp [−9.8, +12.5] |
 | Worse endgames, 10s+0.1s | 50.0% vs 58.3% | −8.3 pp [−19.1, +2.4] |
-| **Pooled over the three defence tests** | | **−6.4 pp [−11.9, −0.9]** |
+| Fresh UHO openings and worse endgames, 5s+0.05s (round 2) | 55.8% vs 60.8% | −5.0 pp [−10.9, +0.9] |
+| **Pooled over the four defence tests** | | **−5.7 pp [−9.8, −1.7]** |
 | Balanced openings, 10s+0.1s | 40.0% vs 38.3% | +1.7 pp [−10.6, +13.9] |
 
 Head to head, the defensive engine scores −9 Elo [−30, +13] against the
@@ -242,7 +257,9 @@ neutral twin, with 80% draws. It mostly turns decisive games into draws.
 stronger opponent, the defensive layer saves games. The effect is clear in
 fast games and in endgames, but was not detectable from 10-second opening
 positions. From equal positions it neither helps nor hurts. Raw strength
-remains the biggest defence of all; tuning alone was worth +101 Elo.
+remains the biggest defence of all; tuning alone was worth +101 Elo. Round 2
+turned the defensive dials further. That made the engine more cautious, but
+it saved no extra games.
 
 **Correctness**
 
@@ -326,8 +343,8 @@ and `perft N` counts the move paths N plies deep.
 | `DefensiveMode` | true | Master switch for the defensive layer (false = neutral twin) |
 | `DrawValue` | 40 | Centipawn value of a draw for the engine (positive = draw-seeking) |
 | `DrawPull` | 50 | Strength (%) of the draw-aware evaluation |
-| `OwnKingSafety` | 125 | Weight (%) of danger to the engine's own king |
-| `OppThreats` / `OppPassers` / `OppMobility` | 120 / 115 / 110 | Weight (%) of the opponent's threats, passed pawns and mobility |
+| `OwnKingSafety` | 175 | Weight (%) of danger to the engine's own king |
+| `OppThreats` / `OppPassers` / `OppMobility` | 160 / 145 / 130 | Weight (%) of the opponent's threats, passed pawns and mobility |
 | `ParanoidSearch` | false | No pruning of the opponent's attacking tries near our king (costs speed) |
 | `MateThreatExtension` | true | Extend when a null move reveals a mate threat |
 | `QSearchChecks` | false | Quiet checks at the first quiescence ply (costs speed) |

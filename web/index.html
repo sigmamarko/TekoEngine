@@ -263,7 +263,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       <p class="lvldesc" id="lvlDesc"></p>
       <label class="toggle">
         <input type="checkbox" id="defensive" checked>
-        <span><b>Defensive mode</b><small>Values a draw at +0.40 for itself and steers toward drawish positions when it stands worse. Switch off for the neutral engine.</small></span>
+        <span><b>Defensive mode</b><small>Values a draw at +0.40, steers toward drawish positions when it stands worse, and weighs danger to its own king 75% more than danger to yours, so its evaluation leans cautious. Switch off for the neutral engine.</small></span>
       </label>
       <button class="primary wide" id="newGame">New game</button>
     </section>
@@ -274,7 +274,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   <h2>How TekoEngine plays</h2>
   <div class="facts">
     <div class="fact"><b>+0.40</b><span>is what a draw is worth to TekoEngine in defensive mode, so when it stands worse it steers toward drawish positions.</span></div>
-    <div class="fact"><b>6.4 fewer</b><span>losses per hundred games when defending worse positions against a stronger engine, pooled over three tests.</span></div>
+    <div class="fact"><b>5.7 fewer</b><span>losses per hundred games when defending worse positions against a stronger engine, pooled over four tests.</span></div>
     <div class="fact"><b>3,050–3,150</b><span>its strength on Stockfish 16's limited-strength scale at 10 s + 0.1 s a game, on one thread as on this page.</span></div>
   </div>
 </section>

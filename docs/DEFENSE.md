@@ -33,8 +33,8 @@ evaluation, endgame knowledge and Syzygy tablebases.
 |---|---|---|---|
 | Draw value | `DrawValue` (40) | Every draw (repetition, stalemate, 50-move rule, dead or tablebase-drawn ending) scores +0.40 for the engine. The engine prefers a draw to any position it rates below +0.40, and plays on only when it is clearly better. | Contempt factor / draw score ([CPW: Contempt](https://www.chessprogramming.org/Contempt_Factor), [CPW: Draw](https://www.chessprogramming.org/Draw)). The "never lose first" default is negative contempt. |
 | Draw-aware evaluation | `DrawPull` (50) | `e' = DV + (e − DV)·(1 − α·D)`, where D is an estimate of how drawish the position is (see below). When the engine is worse, drawish positions look less bad, so it steers into them. When it is better, they look less good, so it keeps winning chances. | Lc0's WDL contempt: the choice between playing for a draw or a win should depend on draw probability, not only on the centipawn score ([Lc0 blog](https://lczero.org/blog/2024/03/gm-matthew-sadler-on-wdl-contempt), [implementation](https://draft.lczero.org/blog/2023/07/the-lc0-v0.30.0-wdl-rescale/contempt-implementation)). |
-| Asymmetric king safety | `OwnKingSafety` (125%) | Danger to the engine's own king counts 25% more than the same pattern against the opponent's king. | Asymmetric evaluation ("don't start a wild attack, but worry a lot if the opponent does") ([CPW](https://www.chessprogramming.org/Asymmetric_Evaluation)). Komodo's "Defensive" personality makes king safety the top priority. |
-| Respect for the opponent's threats | `OppThreats` (120%), `OppPassers` (115%), `OppMobility` (110%) | Hanging pieces and threats against the engine, the opponent's passed pawns and the opponent's mobility are weighted up. This produces prophylaxis and restraint. | The CPW asymmetric-evaluation example weights the opponent's mobility to "encourage playing for restraint". |
+| Asymmetric king safety | `OwnKingSafety` (175%) | Danger to the engine's own king counts 75% more than the same pattern against the opponent's king. | Asymmetric evaluation ("don't start a wild attack, but worry a lot if the opponent does") ([CPW](https://www.chessprogramming.org/Asymmetric_Evaluation)). Komodo's "Defensive" personality makes king safety the top priority. |
+| Respect for the opponent's threats | `OppThreats` (160%), `OppPassers` (145%), `OppMobility` (130%) | Hanging pieces and threats against the engine, the opponent's passed pawns and the opponent's mobility are weighted up. This produces prophylaxis and restraint. | The CPW asymmetric-evaluation example weights the opponent's mobility to "encourage playing for restraint". |
 | Paranoid search | `ParanoidSearch` (off, see below) | When the engine's king is under pressure: (1) on the opponent's move, its quiet attacking tries are never pruned by futility or move-count pruning, and its checks and king-zone attacks are reduced less; (2) on the engine's move, reverse futility pruning is off. | Selective search mostly loses games by pruning the opponent's quiet attacking moves. |
 | Mate-threat extension | `MateThreatExtension` (on) | If a null-move search shows the engine would be mated after passing, the node is searched one ply deeper. | Mate-threat extensions ([talkchess](https://talkchess.com/viewtopic.php?p=227568), [arXiv:1009.0550](https://arxiv.org/pdf/1009.0550)). |
 | Quiet checks in quiescence | `QSearchChecks` (off, see below) | The first quiescence ply also searches quiet checking moves, so mating attacks just past the horizon are seen. | |
@@ -65,6 +65,21 @@ unbalanced openings against a stronger Stockfish:
 
 Both remain available as options, for example for analysis with long
 thinking times. All numbers are in [RESULTS.md](RESULTS.md).
+
+Round 2 asked whether turning the dials further makes the engine more
+defensive still. Four stronger settings were screened, and the two best were
+retested on positions they had not seen.
+
+* **Stronger draw pull plus raised weights** (DrawPull 80, weights
+  150/140/130/120): this looked best in the screening, but it lost more
+  often on fresh positions and was 44 Elo weaker head to head.
+* **Weights 175/160/145/130 alone:** these lost no more often than the old
+  125/120/115/110, and head to head they were not significantly weaker
+  (−19 Elo [−41, +2]). They became the default.
+
+The engine is now more cautious by design, and it holds worse positions as
+well as before. None of the settings tried saved measurably more games
+([RESULTS.md, section 6](RESULTS.md#6-round-2-more-caution)).
 
 ### Drawishness D
 
