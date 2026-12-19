@@ -12,8 +12,8 @@ createTeko({ wasmBinary }).then((M) => {
  try {
   const init = M.cwrap('teko_init', 'string', []);
   const state = (moves) => JSON.parse(M.cwrap('teko_state', 'string', ['string'])(moves));
-  const think = (moves, ms, depth, def) =>
-    JSON.parse(M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number'])(moves, ms, depth, def));
+  const think = (moves, ms, depth, def, elo = 0) =>
+    JSON.parse(M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number', 'number'])(moves, ms, depth, def, elo));
 
   console.log('engine:', init());
 
@@ -74,6 +74,14 @@ createTeko({ wasmBinary }).then((M) => {
   newGame();
   const again = analyse('e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 100000);
   assert.deepStrictEqual(again, first, 'the same analysis from a cleared hash table');
+
+  // A limited strength: no book, a small node budget, varied moves
+  const weak = [];
+  for (let i = 0; i < 12; i++) weak.push(think('', 3000, 0, 1, 800));
+  assert.ok(weak.every((w) => w.ok && !w.book && w.nodes < 20000), 'quick, book-free searches at 800 Elo');
+  assert.ok(weak.every((w) => state('').legal.some((m) => m.uci === w.best)), 'legal moves at 800 Elo');
+  assert.ok(new Set(weak.map((w) => w.best)).size >= 3, 'varied moves at 800 Elo: ' + weak.map((w) => w.san).join(' '));
+  assert.strictEqual(think('', 1000, 0, 1, 0).book, true, 'full strength still uses the book');
 
   // A timed search from a middlegame position
   const mid = 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6';

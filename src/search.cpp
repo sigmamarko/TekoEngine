@@ -52,6 +52,13 @@ inline PieceType captured_type(const Position& pos, Move m) {
     return type_of(m) == EN_PASSANT ? PAWN : type_of(pos.piece_on(to_sq(m)));
 }
 
+// A standard normal random number (Box-Muller), for the strength limit.
+double gaussian(PRNG& rng) {
+    const double u1 = (double(rng.rand<uint64_t>() >> 11) + 0.5) * 0x1.0p-53;
+    const double u2 = double(rng.rand<uint64_t>() >> 11) * 0x1.0p-53;
+    return std::sqrt(-2.0 * std::log(u1)) * std::cos(6.283185307179586 * u2);
+}
+
 void update_pv(Move* pv, Move move, const Move* childPv) {
     for (*pv++ = move; childPv && *childPv != MOVE_NONE;) *pv++ = *childPv++;
     *pv = MOVE_NONE;
@@ -64,13 +71,13 @@ void update_continuation_histories(Stack* ss, Piece pc, Square to, int bonus) {
     }
 }
 
-std::string pv_info(const SearchThread& th, int depth) {
-    const RootMove& rm = th.rootMoves[0];
+std::string pv_info(const SearchThread& th, int depth, size_t line = 0) {
+    const RootMove& rm = th.rootMoves[line];
     TimePoint elapsed = std::max<TimePoint>(1, now() - Threads.limits.startTime);
     uint64_t nodes = Threads.nodes_searched();
     Value v = rm.score != -VALUE_INFINITE ? rm.score : rm.previousScore;
     std::ostringstream ss;
-    ss << "info depth " << depth << " seldepth " << rm.selDepth << " multipv 1 score " << Search::score_to_uci(v)
+    ss << "info depth " << depth << " seldepth " << rm.selDepth << " multipv " << line + 1 << " score " << Search::score_to_uci(v)
        << " nodes " << nodes << " nps " << nodes * 1000 / uint64_t(elapsed) << " hashfull " << TT.hashfull()
        << " tbhits " << Threads.tb_hits() << " time " << elapsed << " pv";
     for (Move m : rm.pv) ss << " " << move_to_uci(m);
@@ -95,6 +102,36 @@ SearchResult run(const Position& pos, const SearchLimits& limits) {
     Threads.start_thinking(pos, limits, true);
     Threads.wait_for_search_finished();
     return Threads.last_result();
+}
+
+SkillParams skill_params(int skill) {
+    const double x = std::clamp(skill, 0, 100) / 100.0;
+    SkillParams p;
+    p.nodes = uint64_t(200.0 * std::pow(3000.0, x));       // 200 nodes up to 600,000
+    p.lines = size_t(4 + std::lround(16.0 * (1 - x) * (1 - x)));  // 20 candidate moves down to 4
+    p.noise = 200.0 * std::pow(1 - x, 1.5);                // 200 centipawns down to 0
+    return p;
+}
+
+// Measured strength of Skill values on Stockfish's limited-strength scale
+// (tools/calibrate_strength.py; docs/RESULTS.md, section 7), in increasing
+// order. Skill 100 is full strength, measured before at 10s+0.1s. Elo in
+// between is interpolated linearly.
+namespace {
+constexpr int SkillElo[][2] = {{0, 375},   {10, 473},  {20, 670},  {25, 833},  {30, 890},
+                               {35, 1037}, {40, 1174}, {45, 1332}, {50, 1420}, {60, 1861},
+                               {70, 2283}, {80, 2550}, {90, 2743}, {100, 3100}};
+}
+
+int skill_for_elo(int elo) {
+    constexpr size_t n = sizeof(SkillElo) / sizeof(SkillElo[0]);
+    if (elo <= SkillElo[0][1]) return SkillElo[0][0];
+    for (size_t i = 1; i < n; ++i)
+        if (elo <= SkillElo[i][1]) {
+            const int s0 = SkillElo[i - 1][0], e0 = SkillElo[i - 1][1], s1 = SkillElo[i][0], e1 = SkillElo[i][1];
+            return s0 + int(std::lround(double(elo - e0) * (s1 - s0) / double(e1 - e0)));
+        }
+    return SkillElo[n - 1][0];
 }
 
 }  // namespace Search
@@ -231,6 +268,15 @@ void ThreadPool::start_thinking(const Position& pos, const SearchLimits& lim, bo
         tbCardinality = 0;
     }
 
+    // Multi-line search, and the strength limit (a node budget and candidate lines)
+    searchLines = std::max<size_t>(1, std::min(multiPV, rootMoves.size()));
+    main()->skillLines.clear();
+    if (skill < 100 && !rootMoves.empty()) {
+        const Search::SkillParams sp = Search::skill_params(skill);
+        searchLines = std::max(searchLines, std::min(sp.lines, rootMoves.size()));
+        limits.nodes = limits.nodes ? std::min<uint64_t>(limits.nodes, sp.nodes) : sp.nodes;
+    }
+
     Color us = pos.side_to_move();
     Key salt = SearchCfg.asymmetric() && us == BLACK ? BlackRootSalt : 0;
     for (SearchThread* th : threads) {
@@ -314,7 +360,23 @@ void SearchThread::main_search() {
         }
     }
 
-    const RootMove& rm = best->rootMoves[0];
+    // Strength limit: one of the top lines of the last full iteration, picked
+    // after adding Gaussian noise to their scores. Mates count as 15 pawns, so
+    // the weakest levels can miss one too.
+    const RootMove* chosen = &best->rootMoves[0];
+    if (Threads.skill < 100 && !skillLines.empty()) {
+        static PRNG rng(uint64_t(now()) ^ 0x5DEECE66DULL);
+        const double noise = Search::skill_params(Threads.skill).noise;
+        double top = -1e18;
+        for (const RootMove& line : skillLines) {
+            const double s = std::clamp(int(line.score), -1500, 1500) + noise * gaussian(rng);
+            if (s > top) {
+                top = s;
+                chosen = &line;
+            }
+        }
+    }
+    const RootMove& rm = *chosen;
     SearchResult& res = Threads.result;
     res.bestMove = rm.pv[0];
     res.ponderMove = rm.pv.size() > 1 ? rm.pv[1] : MOVE_NONE;
@@ -371,41 +433,51 @@ void SearchThread::search() {
     while (++rootDepth < MAX_PLY && !Threads.stop && !(Threads.limits.depth && isMain && rootDepth > Threads.limits.depth)) {
         if (isMain) bestMoveChanges /= 2;
         for (RootMove& rm : rootMoves) rm.previousScore = rm.score;
-        pvIdx = 0;
         selDepth = 0;
+        const size_t lines = std::min(Threads.searchLines, rootMoves.size());
 
-        if (rootDepth >= 4) {
-            Value prev = rootMoves[0].averageScore;
-            delta = 16 + std::min(std::abs(prev), 2000) / 40;
-            alpha = std::max(prev - delta, -VALUE_INFINITE);
-            beta = std::min(prev + delta, VALUE_INFINITE);
+        // One aspiration search per line (MultiPV): line k leaves out the
+        // moves of lines 0 to k-1.
+        for (pvIdx = 0; pvIdx < lines && !Threads.stop; ++pvIdx) {
+            if (rootDepth >= 4) {
+                Value prev = rootMoves[pvIdx].averageScore;
+                delta = 16 + std::min(std::abs(prev), 2000) / 40;
+                alpha = std::max(prev - delta, -VALUE_INFINITE);
+                beta = std::min(prev + delta, VALUE_INFINITE);
+            } else {
+                alpha = -VALUE_INFINITE;
+                beta = VALUE_INFINITE;
+            }
+
+            int failedHighCnt = 0;
+            while (true) {
+                int adjustedDepth = std::max(1, rootDepth - failedHighCnt);
+                bestValue = search<Root>(rootPos, ss, alpha, beta, adjustedDepth, false);
+                std::stable_sort(rootMoves.begin() + pvIdx, rootMoves.end());
+                if (Threads.stop) break;
+
+                if (isMain && !Threads.silent && (bestValue <= alpha || bestValue >= beta) && tm.elapsed() > 3000)
+                    sync_println(pv_info(*this, rootDepth));
+
+                if (bestValue <= alpha) {
+                    beta = (alpha + beta) / 2;
+                    alpha = std::max(bestValue - delta, -VALUE_INFINITE);
+                    failedHighCnt = 0;
+                } else if (bestValue >= beta) {
+                    beta = std::min(bestValue + delta, VALUE_INFINITE);
+                    ++failedHighCnt;
+                } else
+                    break;
+                delta += delta / 3;
+            }
+            std::stable_sort(rootMoves.begin(), rootMoves.begin() + pvIdx + 1);
         }
-
-        int failedHighCnt = 0;
-        while (true) {
-            int adjustedDepth = std::max(1, rootDepth - failedHighCnt);
-            bestValue = search<Root>(rootPos, ss, alpha, beta, adjustedDepth, false);
-            std::stable_sort(rootMoves.begin() + pvIdx, rootMoves.end());
-            if (Threads.stop) break;
-
-            if (isMain && !Threads.silent && (bestValue <= alpha || bestValue >= beta) && tm.elapsed() > 3000)
-                sync_println(pv_info(*this, rootDepth));
-
-            if (bestValue <= alpha) {
-                beta = (alpha + beta) / 2;
-                alpha = std::max(bestValue - delta, -VALUE_INFINITE);
-                failedHighCnt = 0;
-            } else if (bestValue >= beta) {
-                beta = std::min(bestValue + delta, VALUE_INFINITE);
-                ++failedHighCnt;
-            } else
-                break;
-            delta += delta / 3;
-        }
-        std::stable_sort(rootMoves.begin(), rootMoves.end());
 
         if (!Threads.stop) completedDepth = rootDepth;
-        if (isMain && !Threads.silent && !Threads.stop) sync_println(pv_info(*this, rootDepth));
+        if (isMain && !Threads.silent && !Threads.stop)
+            for (size_t i = 0; i < lines; ++i) sync_println(pv_info(*this, rootDepth, i));
+        if (lines > 1 && !Threads.stop) bestValue = rootMoves[0].score;  // the best line, for the checks below
+        if (isMain && Threads.skill < 100 && !Threads.stop) skillLines.assign(rootMoves.begin(), rootMoves.begin() + lines);
 
         if (Threads.limits.mate && bestValue >= VALUE_MATE_IN_MAX_PLY &&
             VALUE_MATE - bestValue <= 2 * Threads.limits.mate)

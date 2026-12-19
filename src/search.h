@@ -100,6 +100,7 @@ class SearchThread {
     Key rootSalt = 0;
 
     // Main thread only
+    std::vector<RootMove> skillLines;  // top lines of the last full iteration (strength limit)
     TimeManager tm;
     double bestMoveChanges = 0;
     Value previousIterationScore = VALUE_NONE;
@@ -165,6 +166,13 @@ class ThreadPool {
     bool silent = false;
     int moveOverhead = 50;
 
+    // Multi-line analysis (MultiPV) and the strength limit (Skill 0-100, where
+    // 100 is full strength). searchLines is the number of lines of the
+    // current search.
+    size_t multiPV = 1;
+    int skill = 100;
+    size_t searchLines = 1;
+
     // Opening book and tablebases
     bool useBook = true;
     int tbProbeDepth = 1;
@@ -184,6 +192,21 @@ void init();
 SearchResult run(const Position& pos, const SearchLimits& limits);
 // UCI score string ("cp 25" / "mate 3")
 std::string score_to_uci(Value v);
+
+// Strength limit. Below Skill 100 the engine searches at most `nodes` nodes,
+// keeps `lines` candidate moves and plays the one with the highest score
+// after adding Gaussian noise of `noise` centipawns to each: the best move is
+// still the most likely, but weaker moves get played now and then.
+struct SkillParams {
+    uint64_t nodes;
+    size_t lines;
+    double noise;
+};
+SkillParams skill_params(int skill);
+// Elo range of the strength limit, and the Skill whose measured strength is
+// closest to an Elo on Stockfish's limited-strength scale (docs/RESULTS.md).
+constexpr int MinElo = 400, MaxElo = 3100;
+int skill_for_elo(int elo);
 }  // namespace Search
 
 }  // namespace teko

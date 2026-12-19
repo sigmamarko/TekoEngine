@@ -15,10 +15,10 @@ every number below.
 
 | | |
 |---|---|
-| **Strength** | About 3,050–3,150 on Stockfish 16's limited-strength scale at 10s+0.1s. It scored 69% against Stockfish limited to 2800, 54% against 3000 and 44% against 3190. |
+| **Strength** | About 3,050–3,150 on Stockfish 16's limited-strength scale at 10s+0.1s. It scored 69% against Stockfish limited to 2800, 54% against 3000 and 44% against 3190. It can also play at a chosen strength, from 400 to 3,100 Elo, measured and checked in 1,408 games. |
 | **Evaluation tuning** | +101 Elo [+73, +131], from Texel tuning on 445k positions |
 | **Defensive effect** | When defending a worse position against a stronger opponent, the defensive layer lowers the loss rate by **5.7 percentage points**. This is pooled over four tests, 95% CI [−9.8, −1.7]. |
-| **Reliability** | 0 time forfeits, illegal moves or crashes in 9,876 test games. CI runs the full test suite, a sanitizer build and the browser build on every push. |
+| **Reliability** | 0 time forfeits, illegal moves or crashes in 11,572 test games. CI runs the full test suite, a sanitizer build and the browser build on every push. |
 | **Size** | About 5,700 lines of C++20 engine code, 1,300 lines of tests and 1,500 lines of test tooling |
 
 ## Play it in your browser
@@ -73,12 +73,16 @@ the link can open it.
 * **Settings**:
   * **You play** picks your colour. When you play Black, the engine moves
     first.
-  * **Strength** has five levels:
-    * Beginner, which looks one half-move ahead;
-    * Casual, which searches 3 half-moves ahead;
-    * Club, which searches 6 half-moves ahead;
-    * Strong, which thinks for 1 second a move;
-    * Full, which thinks for 3 seconds a move.
+  * **Strength** is a slider from 400 to 2,950 Elo in steps of 50, with
+    full strength at its top end.
+    * Beginner (600), Casual (1000), Club (1600), Strong (2200) and Full are
+      presets.
+    * Below full strength the engine searches only a limited number of
+      positions and now and then picks a weaker move. It takes a moment
+      before moving, as a player would.
+    * The Elo figures were measured in games against Stockfish's rated levels
+      ([docs/RESULTS.md](docs/RESULTS.md), section 7).
+    * Full thinks for 3 seconds a move.
   * **Defensive mode** turns the defensive layer on or off. Off gives the
     neutral engine.
 * The bar beside the board shows the engine's evaluation from White's side,
@@ -237,6 +241,17 @@ follows the same order.
    The engine is now more cautious by design. None of the settings saved
    measurably more games, so the earlier defaults were already near the
    best these dials allow. The round added 3,480 games.
+10. **Game review and a chosen strength.** These were added for the browser
+    page.
+    * **The game review** uses a neutral analysis call.
+    * **The strength limit** (Skill 0-100) combines a node budget, several
+      candidate moves (MultiPV) and Gaussian noise on their scores.
+    * **Calibration:** each Skill setting played Stockfish's rated levels,
+      or its stronger neighbour below 1,320. The resulting table maps an
+      Elo to a Skill setting.
+    * **Checks:** at 1,600 and 2,400 Elo the engine scored 54% and 48%
+      against Stockfish set to the same Elo. The calibration and checks took
+      1,696 games.
 
 ## Results
 
@@ -352,6 +367,9 @@ and `perft N` counts the move paths N plies deep.
 | Option | Default | Meaning |
 |---|---|---|
 | `Hash` | 64 | Transposition table size in MB |
+| `MultiPV` | 1 | Number of best lines to search and report |
+| `UCI_LimitStrength` / `UCI_Elo` | false / 3100 | Play at a given Elo, 400-3100, measured on Stockfish's limited-strength scale |
+| `Skill` | 100 | Playing strength 0-100, where 100 is full strength (used when `UCI_LimitStrength` is off) |
 | `Threads` | 1 | Search threads (Lazy SMP) |
 | `MoveOverhead` | 50 | Milliseconds kept aside per move to absorb GUI and network lag |
 | `OwnBook` / `BookFile` | true / built-in | Opening book (format in `book/solid.txt`) |

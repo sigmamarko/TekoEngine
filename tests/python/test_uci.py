@@ -17,7 +17,8 @@ def engine(teko_path):
 def test_identification_and_options(engine):
     assert engine.id["name"].startswith("TekoEngine")
     for name in ["Hash", "Threads", "MoveOverhead", "DefensiveMode", "DrawValue", "DrawPull",
-                 "OwnKingSafety", "ParanoidSearch", "MateThreatExtension", "QSearchChecks", "PanicTime"]:
+                 "OwnKingSafety", "ParanoidSearch", "MateThreatExtension", "QSearchChecks", "PanicTime",
+                 "MultiPV", "Skill", "UCI_LimitStrength", "UCI_Elo"]:
         assert name in engine.options, name
 
 

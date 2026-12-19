@@ -3,7 +3,8 @@
 // The page keeps the game as a list of UCI moves and asks the engine about it
 // through these functions, which return JSON:
 //   teko_state(moves)  legal moves (UCI + SAN), check, game status, move history in SAN
-//   teko_think(moves, movetimeMs, depth, defensive)  the engine's move and its analysis
+//   teko_think(moves, movetimeMs, depth, defensive, elo)  the engine's move and its analysis;
+//                      elo > 0 plays at that strength (the strength limit), 0 at full strength
 //   teko_analyse(moves, nodes)  a neutral, book-free analysis for the game review
 //   teko_new_game()    forget the hash table and histories
 // The build is single-threaded (TEKO_SINGLE_THREAD): a search runs to the end
@@ -173,7 +174,7 @@ EMSCRIPTEN_KEEPALIVE const char* teko_state(const char* moves) {
     return Out.c_str();
 }
 
-EMSCRIPTEN_KEEPALIVE const char* teko_think(const char* moves, int movetimeMs, int depth, int defensive) {
+EMSCRIPTEN_KEEPALIVE const char* teko_think(const char* moves, int movetimeMs, int depth, int defensive, int elo) {
     Position pos;
     if (!build_position(pos, moves) || !MoveList<LEGAL>(pos).size()) {
         Out = "{\"ok\":false}";
@@ -182,7 +183,10 @@ EMSCRIPTEN_KEEPALIVE const char* teko_think(const char* moves, int movetimeMs, i
 
     Defense = DefenseConfig{};
     Defense.enabled = defensive != 0;
-    Threads.useBook = true;
+    // A limited strength plays without the book: its calibration played without it.
+    Threads.skill = elo > 0 ? Search::skill_for_elo(elo) : 100;
+    Threads.useBook = Threads.skill == 100;
+    Threads.multiPV = 1;
 
     SearchLimits limits;
     limits.startTime = now();
@@ -227,6 +231,8 @@ EMSCRIPTEN_KEEPALIVE const char* teko_analyse(const char* moves, int nodes) {
     Defense = DefenseConfig{};
     Defense.enabled = false;
     Threads.useBook = false;
+    Threads.skill = 100;
+    Threads.multiPV = 1;
     SearchLimits limits;
     limits.startTime = now();
     limits.nodes = uint64_t(std::clamp(nodes, 1000, 5000000));

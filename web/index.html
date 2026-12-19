@@ -180,6 +180,9 @@ aside{display:grid;gap:14px}
 .levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .levels button{grid-column:span 2;padding:0 4px;font-size:14px}
 .levels button:nth-child(n+4){grid-column:span 3}
+.lvlhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#eloOut{font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.elo{display:block;width:100%;height:28px;margin:0 0 8px;accent-color:var(--accent);cursor:pointer}
 .lvldesc{margin:8px 0 16px;color:var(--muted);font-size:14px;line-height:1.45}
 .toggle{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
 .toggle input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:#0c2219;border:1px solid var(--line);position:relative;margin:0;cursor:pointer}
@@ -295,7 +298,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         <button id="asWhite" aria-pressed="true"><svg class="pc w" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>White</button>
         <button id="asBlack" aria-pressed="false"><svg class="pc b" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>Black</button>
       </div>
-      <span class="label" id="levelLabel">Strength</span>
+      <div class="lvlhead"><span class="label" id="levelLabel">Strength</span><output id="eloOut" for="elo"></output></div>
+      <input type="range" class="elo" id="elo" aria-labelledby="levelLabel">
       <div class="levels" id="levels" role="radiogroup" aria-labelledby="levelLabel"></div>
       <p class="lvldesc" id="lvlDesc"></p>
       <label class="toggle">
@@ -332,12 +336,16 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 {
   const KEY = 'teko-play-v1';
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-  const LEVELS = [
-    { id: 'beginner', name: 'Beginner', desc: 'Looks only at its next move.', depth: 1 },
-    { id: 'casual', name: 'Casual', desc: 'Looks 3 half-moves ahead.', depth: 3 },
-    { id: 'club', name: 'Club', desc: 'Looks 6 half-moves ahead.', depth: 6 },
-    { id: 'strong', name: 'Strong', desc: 'Thinks for 1 second a move.', movetime: 1000 },
-    { id: 'full', name: 'Full', desc: 'Thinks for 3 seconds a move: its full strength here.', movetime: 3000 },
+  // Strength: an Elo on Stockfish's limited-strength scale, as measured for the
+  // engine's strength limit (docs/RESULTS.md), or 0 for full strength. The
+  // slider runs from ELO_MIN to ELO_FULL, whose top step is full strength.
+  const ELO_MIN = 400, ELO_FULL = 3000, ELO_STEP = 50, FULL_MS = 3000;
+  const PRESETS = [
+    { id: 'beginner', name: 'Beginner', elo: 600 },
+    { id: 'casual', name: 'Casual', elo: 1000 },
+    { id: 'club', name: 'Club', elo: 1600 },
+    { id: 'strong', name: 'Strong', elo: 2200 },
+    { id: 'full', name: 'Full', elo: 0 },
   ];
   const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -375,7 +383,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const boardEl = $('board');
 
   const S = {
-    moves: [], color: 'w', flipped: false, level: 'full', defensive: true, sound: true, resigned: '',
+    moves: [], color: 'w', flipped: false, elo: 0, defensive: true, sound: true, resigned: '',
     st: null, sel: null, busy: false, ready: false, failed: '', info: null, evalWhite: null,
     closed: null, view: null, hint: null, hinting: false, thinkStart: 0, thinkMs: 0, premove: null,
     review: null,  // the game review: {key, nodes, plies, done}, see "game review" below
@@ -387,7 +395,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (d) {
       if (Array.isArray(d.moves)) S.moves = d.moves.filter((m) => typeof m === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m));
       if (d.color === 'w' || d.color === 'b') S.color = d.color;
-      if (LEVELS.some((l) => l.id === d.level)) S.level = d.level;
+      const preset = PRESETS.find((p) => p.id === d.level);
+      if (d.elo === 0 || (Number.isInteger(d.elo) && d.elo >= ELO_MIN && d.elo < ELO_FULL && d.elo % ELO_STEP === 0)) S.elo = d.elo;
+      else if (preset) S.elo = preset.elo;  // saved by an earlier version
       if (typeof d.defensive === 'boolean') S.defensive = d.defensive;
       if (typeof d.sound === 'boolean') S.sound = d.sound;
       if (d.resigned === 'w' || d.resigned === 'b') S.resigned = d.resigned;
@@ -396,7 +406,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   } catch (e) {}
   const save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, level: S.level, defensive: S.defensive,
+      localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, elo: S.elo, defensive: S.defensive,
                                                  flipped: S.flipped, sound: S.sound, resigned: S.resigned }));
     } catch (e) {}
   };
@@ -455,7 +465,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const history = () => (S.st ? S.st.history.slice(0, S.moves.length) : []);
   const shownN = () => (S.view === null ? S.moves.length : Math.min(S.view, S.moves.length));
   const reviewing = () => S.view !== null && S.view < S.moves.length;
-  const level = () => LEVELS.find((l) => l.id === S.level) || LEVELS[4];
+  const strengthName = () => (S.elo ? `${S.elo} Elo` : 'Full strength');
+  const strengthDesc = () => (S.elo
+    ? `Plays at about ${S.elo} Elo on Stockfish's rating scale: it thinks briefly and now and then picks a weaker move.`
+    : 'Thinks for 3 seconds a move: its full strength, about 3,100 Elo.');
   const closeKey = () => S.moves.join(' ') + '|' + S.resigned;
   function result() {
     if (S.resigned) {
@@ -749,7 +762,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         return `<div class="ava you ${c}">${pieceSvg(c === 'w' ? 'K' : 'k')}</div>` +
           `<div class="who"><b>You</b><small>${c === 'w' ? 'White' : 'Black'}</small></div><div class="caps">${taken(c)}</div>`;
       }
-      const sub = S.busy ? 'Thinking…' : level().name + (S.defensive ? ' · defensive' : ' · neutral');
+      const sub = S.busy ? 'Thinking…' : (S.elo ? `${S.elo} Elo` : 'Full strength') + (S.defensive ? ' · defensive' : ' · neutral');
       return '<div class="ava eng"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg></div>' +
         `<div class="who"><b>TekoEngine</b><small>${sub}</small></div><div class="caps">${taken(c)}</div>${progress()}`;
     };
@@ -825,8 +838,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   function renderControls() {
     $('asWhite').setAttribute('aria-pressed', S.color === 'w');
     $('asBlack').setAttribute('aria-pressed', S.color === 'b');
-    for (const b of $('levels').children) b.setAttribute('aria-checked', b.dataset.level === S.level);
-    $('lvlDesc').textContent = level().desc;
+    for (const b of $('levels').children) b.setAttribute('aria-checked', +b.dataset.elo === S.elo);
+    if (document.activeElement !== $('elo')) $('elo').value = S.elo || ELO_FULL;
+    $('elo').setAttribute('aria-valuetext', strengthName());
+    $('eloOut').textContent = S.elo ? `${S.elo} Elo` : 'Full';
+    $('lvlDesc').textContent = strengthDesc();
     $('defensive').checked = S.defensive;
     $('undo').disabled = !S.ready || !S.moves.length;
     $('hint').disabled = !myTurn() || S.hinting;
@@ -889,15 +905,18 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       if (st.ok) S.st = st;
     }
     if (!fresh() || over() || turnAfter(S.moves.length) === S.color) return '';
-    const lvl = level();
+    const elo = S.elo;
     S.thinkStart = performance.now();
-    S.thinkMs = lvl.movetime || 0;
+    S.thinkMs = elo ? 0 : FULL_MS;
     renderAll();
     const before = S.moves.join(' ');
     const engineColor = turnAfter(S.moves.length);
     let r = null;
     try {
-      r = await call('think', { moves: before, movetime: lvl.movetime || 0, depth: lvl.depth || 0, defensive: S.defensive });
+      r = await call('think', { moves: before, movetime: FULL_MS, depth: 0, defensive: S.defensive, elo });
+      // A limited engine answers almost at once; it takes a moment, as a player would.
+      const wait = elo ? 500 + Math.random() * 500 - (performance.now() - S.thinkStart) : 0;
+      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     } catch (e) { r = null; }
     if (S.moves.join(' ') !== before || turnAfter(S.moves.length) === S.color) return 'again';
     if (S.resigned || !r || !r.ok) return '';
@@ -987,7 +1006,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     renderAll();
     const key = S.moves.join(' ');
     let r = null;
-    try { r = await call('think', { moves: key, movetime: 1000, depth: 0, defensive: false }); } catch (e) { r = null; }
+    try { r = await call('think', { moves: key, movetime: 1000, depth: 0, defensive: false, elo: 0 }); } catch (e) { r = null; }
     S.hinting = false;
     if (r && r.ok && key === S.moves.join(' ')) S.hint = { key, uci: r.best, san: r.san, book: r.book };
     renderAll();
@@ -1007,7 +1026,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   function pgn() {
     const res = result(), tag = res ? res.tag : '*';
     const d = new Date(), two = (x) => String(x).padStart(2, '0');
-    const engine = `TekoEngine (${level().name}, ${S.defensive ? 'defensive' : 'neutral'})`;
+    const engine = `TekoEngine (${S.elo ? S.elo + ' Elo' : 'full strength'}, ${S.defensive ? 'defensive' : 'neutral'})`;
     const tags = [['Event', 'Casual game'], ['Site', 'TekoEngine in the browser'],
       ['Date', `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}`],
       ['White', S.color === 'w' ? 'You' : engine], ['Black', S.color === 'b' ? 'You' : engine], ['Result', tag]];
@@ -1406,14 +1425,21 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   document.addEventListener('pointerdown', unlockAudio, true);
 
   // ---- controls ----
-  $('levels').innerHTML = LEVELS.map((l) => `<button role="radio" aria-checked="false" data-level="${l.id}">${l.name}</button>`).join('');
-  $('levels').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    S.level = b.dataset.level;
+  const setElo = (elo) => {
+    if (elo === S.elo) return;
+    S.elo = elo;
     save();
     renderAll();
+  };
+  $('levels').innerHTML = PRESETS.map((p) =>
+    `<button role="radio" aria-checked="false" data-level="${p.id}" data-elo="${p.elo}">${p.name}</button>`).join('');
+  $('levels').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) setElo(+b.dataset.elo);
   });
+  Object.assign($('elo'), { min: ELO_MIN, max: ELO_FULL, step: ELO_STEP });
+  $('elo').addEventListener('input', (e) => { const v = +e.target.value; setElo(v >= ELO_FULL ? 0 : v); });
+  $('elo').addEventListener('change', () => renderControls());
   $('defensive').addEventListener('change', (e) => { S.defensive = e.target.checked; save(); renderAll(); });
   const setColor = (c) => {
     if (S.color === c) return;

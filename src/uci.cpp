@@ -40,6 +40,11 @@ struct Option {
 
 std::vector<Option> Options;
 
+// Playing strength: the Skill option, or UCI_LimitStrength with UCI_Elo
+int StrengthSkill = 100, TargetElo = Search::MaxElo;
+bool LimitStrength = false;
+void apply_strength() { Threads.skill = LimitStrength ? Search::skill_for_elo(TargetElo) : StrengthSkill; }
+
 Option* find_option(const std::string& name) {
     for (auto& o : Options)
         if (to_lower(o.name) == to_lower(name)) return &o;
@@ -68,6 +73,15 @@ void init_options() {
     add_spin("MoveOverhead", 50, 0, 5000, [](const Option& o) { Threads.moveOverhead = o.as_int(); });
     add_button("Clear Hash", [](const Option&) { TT.clear(); });
     add_check("Ponder", false, [](const Option&) {});
+    add_spin("MultiPV", 1, 1, 256, [](const Option& o) { Threads.multiPV = size_t(o.as_int()); });
+
+    // Playing strength: Skill 0-100 (100 = full strength), or a target Elo
+    add_spin("Skill", 100, 0, 100, [](const Option& o) { StrengthSkill = o.as_int(); apply_strength(); });
+    add_check("UCI_LimitStrength", false, [](const Option& o) { LimitStrength = o.as_bool(); apply_strength(); });
+    add_spin("UCI_Elo", Search::MaxElo, Search::MinElo, Search::MaxElo, [](const Option& o) {
+        TargetElo = o.as_int();
+        apply_strength();
+    });
     add_check("OwnBook", true, [](const Option& o) { Threads.useBook = o.as_bool(); });
     add_string("BookFile", "", [](const Option& o) {
         if (o.value.empty()) Book::load_builtin();

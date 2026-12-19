@@ -1,8 +1,8 @@
 // End-to-end test of the play page in a headless browser: moves by click and
 // drag (lift, hover outline, fly-back), right-click marks and arrows, premoves,
 // take back, review, hint, PGN copy, resign, playing Black, castling and
-// en passant in review, promotion, the game-over card, the game review, and
-// phone, pane and dark layouts. Needs Playwright with Chromium:
+// en passant in review, promotion, the Elo slider, the game-over card, the game
+// review, and phone, pane and dark layouts. Needs Playwright with Chromium:
 //   npm install playwright && npx playwright install chromium
 // Build the page, serve it, then run the test (screenshots go to the folder given):
 //   web/build.sh
@@ -52,7 +52,19 @@ async function restore(page, state) {
   assert.ok((await page.textContent('#pBottom')).includes('You'));
   await page.click('#levels [data-level=casual]');
   assert.strictEqual(await page.getAttribute('#levels [data-level=casual]', 'aria-checked'), 'true');
-  assert.ok((await page.textContent('#lvlDesc')).includes('3 half-moves'));
+  const casual = await page.getAttribute('#levels [data-level=casual]', 'data-elo');
+  assert.strictEqual(await page.inputValue('#elo'), casual);
+  assert.ok((await page.textContent('#lvlDesc')).includes(`${casual} Elo`));
+  // 1b. The Elo slider sets any strength in steps of 50; its top end is full strength
+  const slide = (v) => page.$eval('#elo', (el, x) => { el.value = x === 'max' ? el.max : x; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  await slide('1450');
+  assert.strictEqual(await page.textContent('#eloOut'), '1450 Elo');
+  assert.strictEqual(await page.locator('#levels [aria-checked=true]').count(), 0, 'no preset is 1450');
+  assert.ok((await page.textContent('#pTop')).includes('1450 Elo'), 'the engine bar shows the strength');
+  await slide('max');
+  assert.strictEqual(await page.textContent('#eloOut'), 'Full');
+  assert.strictEqual(await page.getAttribute('#levels [data-level=full]', 'aria-checked'), 'true');
+  await page.click('#levels [data-level=casual]');
 
   // 2. Click-to-move e2-e4; the engine replies
   await sq(page, 'e2').click();
@@ -210,6 +222,8 @@ async function restore(page, state) {
   // 12. Promotion picker (restored game: White plays bxa8=N)
   await restore(page, { moves: ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'g8f6'], color: 'w', level: 'beginner', defensive: true, flipped: false });
   await waitYourMove(page);
+  assert.strictEqual(await page.textContent('#eloOut'), (await page.getAttribute('#levels [data-level=beginner]', 'data-elo')) + ' Elo',
+                     'a level saved by an earlier version becomes its Elo');
   await sq(page, 'b7').click();
   await sq(page, 'a8').click();
   await page.waitForSelector('#promo:not([hidden])');

@@ -23,7 +23,7 @@ to CCRL at longer time controls, so treat the Elo labels as rough.
 | UCI conformance (python-chess): mates in 1-3 found at the exact distance, `movetime`, 2-second clock game, stop/infinite, ponder, no-move positions | pass |
 | Book: every line legal, every exit ≥ −0.50 for the book side (Stockfish depth 16) | pass |
 | Tablebases: holds drawn KRvKB/KRvKN/KQvKQ endings against Stockfish; longest resistance (maximal DTZ) in lost KQvKR | pass |
-| Time forfeits, illegal moves or crashes by TekoEngine in all 9,876 recorded match games below | **0** (Stockfish lost on time 10 times in 5-second games) |
+| Time forfeits, illegal moves or crashes by TekoEngine in all 11,572 recorded match games below | **0** (Stockfish lost on time 11 times, in fast games) |
 
 ## 2. Strength
 
@@ -303,3 +303,78 @@ middlegame.
 
 Round 2 added 3,480 games. TekoEngine had 0 time losses, illegal moves or
 crashes in them, and Stockfish lost on time 5 times.
+
+## 7. Playing at a chosen strength
+
+TekoEngine can play weaker on purpose, so that people can play it at their
+own level: the browser page's Strength slider, and the UCI options
+`UCI_LimitStrength` with `UCI_Elo` (or `Skill`, 0 to 100). Below Skill 100
+the engine does three things:
+
+* **Node budget:** it searches at most 200 × 3000^(Skill/100) nodes: 200 at
+  Skill 0, 13,400 at Skill 50 and 600,000 near 100.
+* **Candidate moves:** it keeps the best 4 to 20 moves (MultiPV), with more
+  candidates at lower Skill.
+* **Noise:** it adds Gaussian noise of 200 × (1 − Skill/100)^1.5 centipawns
+  to each candidate's score and plays the highest. The noise is 200 at
+  Skill 0, 71 at Skill 50 and 0 at 100. The best move stays the most likely,
+  but weaker moves get played now and then. Mates count as 15 pawns, so the
+  weakest settings can miss them.
+
+**Calibration** (`tools/calibrate_strength.py`):
+
+* **Matches:** each Skill value played a 16-game pilot, then 80 games against
+  the opponent closest to the pilot's estimate.
+* **Conditions:** 10s+0.1s, balanced openings (`8moves_v3`), both colours,
+  book off.
+* **Opponent:** Stockfish 16 limited to a UCI_Elo near the expected strength.
+  Below Stockfish's lowest level (1320), the opponent was the next stronger
+  Skill value, so those figures are chained.
+
+| Skill | Opponent | Result | Elo [95% CI] |
+|---|---|---|---|
+| 90 | Stockfish 2730 | +24 =35 −21 | 2743 [2683, 2804] |
+| 80 | Stockfish 2580 | +25 =23 −32 | 2550 [2479, 2618] |
+| 70 | Stockfish 2230 | +39 =14 −27 | 2283 [2209, 2361] |
+| 60 | Stockfish 1900 | +31 =9 −40 | 1861 [1785, 1933] |
+| 50 | Stockfish 1490 | +28 =8 −44 | 1420 [1351, 1483] |
+| 45 | Stockfish 1380 | +32 =5 −43 | 1332 [1252, 1407] |
+| 40 | Skill 45 | +19 =8 −53 | 1174 [1095, 1241] |
+| 35 | Skill 40 | +21 =8 −51 | 1037 [941, 1116] |
+| 30 | Skill 35 | +21 =6 −53 | 890 [809, 959] |
+| 25 | Skill 30 | +29 =9 −42 | 833 [749, 911] |
+| 20 | Skill 25 | +20 =5 −55 | 670 [582, 742] |
+| 10 | Skill 20 | +16 =7 −57 | 473 [384, 544] |
+| 0 | Skill 10 | +25 =8 −47 | 375 [291, 450] |
+
+* **Full strength:** Skill 100 is about 3,100 (section 2).
+* **Chained rows:** each interval is relative to the row above it, so the
+  errors add up towards Skill 0.
+* **A discarded first round:** it used steps of 20 below Skill 60. Each
+  setting met an opponent about 600 Elo stronger and scored 3%, and a score
+  that lopsided pins down very little.
+
+**Use.** `UCI_Elo` (400 to 3100) and the page's slider (400 to 2950, plus
+Full) interpolate linearly between these points (`SkillElo` in
+`src/search.cpp`). At a limited strength the page also turns the book off,
+as in the calibration.
+
+**Check** at two points between the measured ones, against Stockfish at
+the same UCI_Elo (80 games each, 10s+0.1s, new openings):
+
+| UCI_Elo | Result | Score | Elo difference [95% CI] |
+|---|---|---|---|
+| 1600 | +40 =7 −33 | 54.4% | +30 [−39, +102] |
+| 2400 | +26 =25 −29 | 48.1% | −13 [−80, +53] |
+
+Both are within the noise of an even score.
+
+**Caveats.**
+
+* **Engine Elo, not online or FIDE ratings:** Stockfish's limited-strength
+  scale is calibrated against engines at longer time controls.
+* **Below 1,320 the figures are rough:** they come from self-play, where
+  rating gaps between versions of one engine tend to be exaggerated.
+
+TekoEngine had no time losses, illegal moves or crashes in these 1,696 games.
+Stockfish lost on time once.
