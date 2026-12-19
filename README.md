@@ -25,8 +25,8 @@ every number below.
 
 **[Play TekoEngine](https://claude.ai/artifact/X3kDuu4SNTh4DBC6Fn4XJX)** is a
 chessboard page with the engine compiled to WebAssembly. The engine runs on
-your own device. The page is hosted on claude.ai, so only people it has
-been shared with can open it.
+your own device. The page is hosted on claude.ai and is public: anyone with
+the link can open it.
 
 * **Moving:**
   * Press a piece to pick it up and drop it on a square, or click a piece
@@ -54,6 +54,22 @@ been shared with can open it.
 * **Moves** lists the game. Click a move, or use the arrow buttons or the
   ← → Home End keys, to step through earlier positions. **Copy PGN** copies
   the game for any chess program.
+* **Game review:** when a game ends, **Review game** has TekoEngine go back
+  over every move. It takes about 0.2 seconds a position.
+  * **Accuracy:** a figure for each side.
+  * **Graph:** White's winning chances over the game. Click or drag along it
+    to move through the game.
+  * **Ratings:** every move is rated best, excellent, good, book,
+    inaccuracy (?!), mistake (?) or blunder (??). The panel counts each
+    rating for both sides and lists your mistakes as buttons.
+  * **Stepping through the game:** the panel says how the shown move was
+    rated, which move was best and how the winning chances changed. A green
+    arrow on the board shows the better move.
+  * **How it works:** the review uses the neutral engine, without the draw
+    value or the cautious weights, so the ratings are not slanted. Each
+    position gets the same fixed amount of search, so a game always gets the
+    same review. The ratings also appear in the copied PGN, and the review is
+    kept with the game.
 * **Settings**:
   * **You play** picks your colour. When you play Black, the engine moves
     first.
@@ -98,7 +114,8 @@ To test it:
 * `web/build.sh` compiles the engine with `TEKO_SINGLE_THREAD`, which runs
   each search on the calling thread instead of a thread pool.
 * `web/teko_web.cpp` gives the page a small JSON API: legal moves in
-  algebraic notation, game status, and searches.
+  algebraic notation, game status, searches, and the neutral analysis used
+  by the game review.
 * `web/engine-worker.js` runs the engine in a Web Worker, so the board stays
   responsive while it thinks.
 

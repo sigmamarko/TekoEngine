@@ -110,5 +110,16 @@ Move probe(const Position& pos) {
     return MOVE_NONE;
 }
 
+std::vector<Move> moves(const Position& pos) {
+    std::lock_guard<std::mutex> lk(BookMutex);
+    std::vector<Move> out;
+    auto it = Table.find(pos.key());
+    if (it == Table.end()) return out;
+    MoveList<LEGAL> legal(pos);
+    for (const auto& e : it->second)
+        if (legal.contains(e.move)) out.push_back(e.move);
+    return out;
+}
+
 }  // namespace Book
 }  // namespace teko

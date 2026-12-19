@@ -143,6 +143,35 @@ aside{display:grid;gap:14px}
 .moves:empty::before{content:'No moves yet';color:var(--muted);grid-column:1/-1;line-height:36px}
 .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
 .nav button{padding:0;display:grid;place-items:center}
+/* game review: one colour per rating */
+.q-best{--q:#7fd36b}.q-excellent{--q:#5ec28f}.q-good{--q:#a6cf9c}.q-book{--q:#d8b88a}.q-forced{--q:#9fbdd2}
+.q-inaccuracy{--q:#f4cf4f}.q-mistake{--q:#f79a4c}.q-blunder{--q:#f25d54}
+.mv .nag{font-style:normal;font-weight:800;color:var(--q);margin-left:1px}
+.mv.cur .nag{color:inherit}
+.sq .badge{position:absolute;top:3%;right:3%;z-index:3;width:36%;height:36%;max-width:28px;max-height:28px;border-radius:50%;background:var(--q);color:#1d1608;display:grid;place-items:center;font:800 clamp(9px,1.5vw,13px)/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.45);pointer-events:none}
+.grnote{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+.grprog{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin:2px 0 10px}
+.grprog i{display:block;height:100%;background:var(--accent);transform-origin:left;transition:transform .2s}
+.gracc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 0 12px}
+.gracc div{background:var(--well);border-radius:10px;padding:8px 10px}
+.gracc b{display:block;font:800 30px/1.05 Archivo,sans-serif;font-stretch:112%;color:var(--ink)}
+.gracc small{color:var(--muted);font-size:13px}
+.grgraph{display:block;width:100%;height:76px;border-radius:8px;background:#24211f;cursor:pointer;touch-action:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.grgraph .area{fill:#f4f1e6}
+.grgraph line{vector-effect:non-scaling-stroke}
+.grgraph .mid{stroke:rgba(128,128,128,.55);stroke-width:1}
+.grgraph .now{stroke:var(--gold);stroke-width:2}
+.grgraph .dot{stroke:var(--q);stroke-width:8;stroke-linecap:round}
+.grcounts{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 16px;margin:12px 0 0;font-size:14px}
+.grcounts .h{color:var(--muted);font-size:13px;text-align:right}
+.grcounts .k{display:flex;align-items:center;gap:7px;min-width:0}
+.grcounts .k i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--q)}
+.grcounts .k em{font-style:normal;font-weight:800;color:var(--q)}
+.grcounts .v{text-align:right;font-variant-numeric:tabular-nums}
+.grh{font:700 14px/1.2 Inter,sans-serif;color:var(--muted);margin:14px 0 6px}
+.grmoments{display:flex;flex-wrap:wrap;gap:6px}
+.grmoments button{min-height:34px;font-size:14px;padding:0 10px}
+.grmoments i{font-style:normal;font-weight:800;color:var(--q);margin-left:1px}
 .label{display:block;font-size:14px;font-weight:600;color:var(--muted);margin:14px 0 6px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seg button{display:flex;align-items:center;justify-content:center;gap:6px}
@@ -215,7 +244,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
             <div class="resicon" id="resIcon"></div>
             <h2 id="resultTitle">Game over</h2>
             <p id="resultText"></p>
-            <div class="acts"><button class="primary" id="again">Play again</button><button id="view">See the board</button><button id="resCopy">Copy PGN</button></div>
+            <div class="acts"><button class="primary" id="resReview">Review game</button><button id="again">Play again</button><button id="view">See the board</button><button id="resCopy">Copy PGN</button></div>
           </div>
         </div>
       </div>
@@ -249,6 +278,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         <button id="navNext" aria-label="Next move" title="Next move (→)"><svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
         <button id="navLast" aria-label="Current position" title="Current position (End)"><svg class="ico" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="m6 6 7 6-7 6"/></svg></button>
       </div>
+    </section>
+
+    <section class="card" id="gr" hidden>
+      <div class="cardhead">
+        <h2>Game review</h2>
+        <button class="small" id="grStop" hidden>Stop</button>
+      </div>
+      <div id="grBody"></div>
     </section>
 
     <section class="card">
@@ -317,6 +354,21 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const MARK = { none: 'rgba(235,97,80,.8)', shift: 'rgba(120,180,60,.85)', ctrl: 'rgba(60,150,220,.85)', alt: 'rgba(240,200,40,.85)' };
   const ARROW = { none: '#f39c2b', shift: '#6cae3a', ctrl: '#3a93d6', alt: '#e8c21f' };
   const HINT_ARROW = '#36a2e0';
+  const BETTER_ARROW = '#5fc46e';  // the better move, in the game review
+  const REVIEW_KEY = 'teko-review-v1';
+  const REVIEW_NODES = 200000;  // per position: about 0.2 s on a desktop
+  // Move ratings in the game review. `nag` is the standard annotation mark.
+  const GRADES = {
+    best: { name: 'Best', word: 'the best move', nag: '', badge: '✓' },
+    excellent: { name: 'Excellent', word: 'an excellent move', nag: '', badge: '' },
+    good: { name: 'Good', word: 'a good move', nag: '', badge: '' },
+    book: { name: 'Book', word: 'a book move', nag: '', badge: '' },
+    forced: { name: 'Only move', word: 'the only legal move', nag: '', badge: '' },
+    inaccuracy: { name: 'Inaccuracy', word: 'an inaccuracy', nag: '?!', badge: '?!' },
+    mistake: { name: 'Mistake', word: 'a mistake', nag: '?', badge: '?' },
+    blunder: { name: 'Blunder', word: 'a blunder', nag: '??', badge: '??' },
+  };
+  const WEAK = ['inaccuracy', 'mistake', 'blunder'];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const motionOff = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -326,6 +378,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     moves: [], color: 'w', flipped: false, level: 'full', defensive: true, sound: true, resigned: '',
     st: null, sel: null, busy: false, ready: false, failed: '', info: null, evalWhite: null,
     closed: null, view: null, hint: null, hinting: false, thinkStart: 0, thinkMs: 0, premove: null,
+    review: null,  // the game review: {key, nodes, plies, done}, see "game review" below
   };
 
   // ---- saved game and settings (same key and fields as earlier versions) ----
@@ -561,6 +614,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const interactive = myTurn() || canPremove();
     if (S.sel && (!interactive || !isMine(real[sqIdx(S.sel)]))) S.sel = null;
     const targets = S.sel ? targetsFor(S.sel) : [];
+    const rated = rating(n), badgeSq = rated && GRADES[rated.g].badge ? last.slice(2, 4) : '';
     let html = '';
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
@@ -578,7 +632,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         html += `<div class="${cls.join(' ')}" data-sq="${name}"${mk ? ` style="--mk:${mk}"` : ''} aria-label="${label}">` +
           (col === 0 ? `<span class="rk">${r + 1}</span>` : '') +
           (row === 7 ? `<span class="fl">${FILES[f]}</span>` : '') +
-          (p ? pieceSvg(p) : '') + '</div>';
+          (p ? pieceSvg(p) : '') +
+          (name === badgeSq ? `<span class="badge q-${rated.g}" aria-hidden="true">${GRADES[rated.g].badge}</span>` : '') + '</div>';
       }
     }
     boardEl.innerHTML = html;
@@ -659,6 +714,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const h = S.hint;
     let html = '';
     if (h && h.key === S.moves.join(' ') && !reviewing() && !over()) html += arrowSvg(h.uci.slice(0, 2), h.uci.slice(2, 4), HINT_ARROW);
+    const n = shownN(), rated = rating(n), before = rated ? reviewDone().plies[n - 1] : null;
+    if (rated && !['best', 'book', 'forced'].includes(rated.g) && before.best) {
+      html += arrowSvg(before.best.slice(0, 2), before.best.slice(2, 4), BETTER_ARROW);
+    }
     for (const [k, c] of marks.arrows) html += arrowSvg(k.slice(0, 2), k.slice(2, 4), c);
     if (rdrag && rdrag.to !== rdrag.from) html += arrowSvg(rdrag.from, rdrag.to, ARROW[rdrag.mod]);
     $('arrows').innerHTML = html;
@@ -710,17 +769,19 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   function renderStatus() {
     const status = $('status'), info = $('info'), pv = $('pv');
     const res = result();
-    $('result').hidden = !res || S.closed === closeKey() || reviewing();
+    $('result').hidden = !res || S.closed === closeKey() || reviewing() || !!reviewDone();
     if (res) {
       $('resultTitle').textContent = res.title;
       $('resultText').textContent = res.text;
       $('resIcon').innerHTML = ICONS[res.kind];
     }
     $('live').hidden = !reviewing();
+    $('live').textContent = res ? 'Final position' : 'Back to the game';
     pv.textContent = '';
     info.textContent = '';
     if (S.failed) { status.textContent = S.failed; return; }
     if (!S.ready) { status.textContent = 'Loading TekoEngine…'; return; }
+    if (reviewDone()) { explainMove(status, info, pv); return; }
     if (reviewing()) {
       status.textContent = S.view ? `Move ${moveLabel(S.view)}` : 'Start position';
       info.textContent = 'You are looking at an earlier position. Click the board to go back to the game.';
@@ -744,7 +805,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 
   function renderMoves() {
     const h = history(), n = shownN();
-    const btn = (i) => `<button class="mv${i + 1 === n ? ' cur' : ''}" data-ply="${i + 1}"${i + 1 === n ? ' aria-current="true"' : ''}>${esc(h[i])}</button>`;
+    const btn = (i) => {
+      const r = rating(i + 1), nag = r ? GRADES[r.g].nag : '';
+      return `<button class="mv${i + 1 === n ? ' cur' : ''}${r ? ' q-' + r.g : ''}" data-ply="${i + 1}"` +
+        (i + 1 === n ? ' aria-current="true"' : '') + (r ? ` aria-label="${esc(h[i])}, ${GRADES[r.g].name.toLowerCase()}"` : '') +
+        `>${esc(h[i])}${nag ? `<i class="nag">${nag}</i>` : ''}</button>`;
+    };
     let html = '';
     for (let i = 0; i < h.length; i += 2) html += `<span class="n">${i / 2 + 1}.</span>` + btn(i) + (i + 1 < h.length ? btn(i + 1) : '<span></span>');
     const el = $('moves');
@@ -773,15 +839,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     $('soundIco').innerHTML = S.sound ? SOUND_ON : SOUND_OFF;
   }
 
+  // The bar shows TekoEngine's own (cautious) view during the game, and the
+  // review's neutral view of the shown position once the game is reviewed.
   function renderEval() {
-    const e = S.evalWhite;
-    let pct = 50;
-    if (e) pct = e.mate ? (e.mate > 0 ? 100 : 0) : 100 / (1 + Math.exp(-e.cp / 300));
+    let e = S.evalWhite, pct = null, text = '';
+    const rv = reviewDone();
+    if (rv) {
+      const p = rv.plies[shownN()];
+      if (p.term === 'checkmate') { pct = p.turn === 'w' ? 0 : 100; text = `checkmate, ${p.turn === 'w' ? 'Black' : 'White'} wins`; }
+      else if (p.term === 'draw') { pct = 50; text = 'drawn'; }
+      else e = p.mate ? { mate: p.mate } : { cp: p.cp };
+    }
+    if (pct === null) pct = !e ? 50 : e.mate ? (e.mate > 0 ? 100 : 0) : 100 / (1 + Math.exp(-e.cp / 300));
     $('evalfill').style.height = pct.toFixed(1) + '%';
-    $('evalbar').setAttribute('aria-label', 'Evaluation: ' + fmtEval(e));
+    $('evalbar').setAttribute('aria-label', 'Evaluation: ' + (text || fmtEval(e)));
   }
 
-  function renderAll() { renderBoard(); renderPlayers(); renderStatus(); renderMoves(); renderControls(); renderEval(); }
+  function renderAll() { renderBoard(); renderPlayers(); renderStatus(); renderMoves(); renderControls(); renderEval(); renderReview(); }
 
   let toastTimer = 0;
   function toast(text) {
@@ -938,7 +1012,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       ['Date', `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}`],
       ['White', S.color === 'w' ? 'You' : engine], ['Black', S.color === 'b' ? 'You' : engine], ['Result', tag]];
     const words = [];
-    history().forEach((san, i) => { if (i % 2 === 0) words.push(`${i / 2 + 1}.`); words.push(san); });
+    history().forEach((san, i) => {
+      const r = rating(i + 1);
+      if (i % 2 === 0) words.push(`${i / 2 + 1}.`);
+      words.push(san + (r ? GRADES[r.g].nag : ''));
+    });
     words.push(tag);
     const lines = [];
     let line = '';
@@ -958,6 +1036,216 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       $('pgnBox').hidden = false;
       $('pgnText').focus();
       $('pgnText').select();
+    }
+  }
+
+  // ---- game review: once the game is over, TekoEngine rates every move ----
+  // Every position of the game is analysed by the neutral engine (no draw
+  // value, symmetric weights, no book) with a fixed node budget, starting from
+  // a cleared hash table, so the same game always gets the same review.
+  // plies[k] describes the position after k moves, with scores for White:
+  //   {turn, legal, book, inBook, best, san, cp, mate, depth, pv}
+  // and, for the last position of a game decided on the board,
+  //   {turn, legal, book, inBook, term: 'checkmate' | 'draw'}.
+  let reviewGen = 0;  // bumped to cancel a review in progress
+  let ratingCache = null;  // ratings of the current review, worked out once
+  const reviewFor = () => (S.review && S.review.key === closeKey() ? S.review : null);
+  const reviewDone = () => { const r = reviewFor(); return r && r.done && over() ? r : null; };
+  const dropReview = () => { reviewGen++; S.review = null; ratingCache = null; };
+
+  // Winning chances (0-100) for White from a score in centipawns, and the
+  // accuracy (0-100) of a move from the winning chances it gave away.
+  const winChance = (cp) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-2000, Math.min(2000, cp)))) - 1);
+  const whiteChance = (p) => (p.term === 'checkmate' ? (p.turn === 'w' ? 0 : 100) : p.term === 'draw' ? 50
+    : p.mate ? (p.mate > 0 ? 100 : 0) : winChance(p.cp));
+  const moveAccuracy = (loss) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669 + 1));
+
+  // Rates every move: grades[k] = {g, loss, before, after, white} for move k
+  // (1-based), with the winning chances of the side that moved.
+  function rateGame(rv) {
+    const w = rv.plies.map(whiteChance), grades = [null];
+    for (let k = 1; k < rv.plies.length; k++) {
+      const prev = rv.plies[k - 1], move = S.moves[k - 1], white = k % 2 === 1;
+      const before = white ? w[k - 1] : 100 - w[k - 1], after = white ? w[k] : 100 - w[k];
+      let loss = Math.max(0, before - after), g;
+      if (prev.legal === 1) g = 'forced';
+      else if (prev.book.includes(move) || rv.plies[k].inBook) g = 'book';
+      else if (move === prev.best || loss < 1) g = 'best';
+      else if (loss < 4) g = 'excellent';
+      else if (loss < 10) g = 'good';
+      else if (loss < 20) g = 'inaccuracy';
+      else if (loss < 30) g = 'mistake';
+      else g = 'blunder';
+      if (g === 'forced' || g === 'book' || g === 'best') loss = 0;
+      grades.push({ g, loss, before, after, white });
+    }
+    // Accuracy of each side: the mean of a volatility-weighted mean and a
+    // harmonic mean of its move accuracies (the method lichess uses), so one
+    // blunder in a sharp position weighs more than many easy moves.
+    const n = grades.length - 1, size = Math.max(2, Math.min(8, Math.floor(n / 10)));
+    const spread = (xs) => {
+      const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+      return Math.sqrt(xs.reduce((a, b) => a + (b - m) * (b - m), 0) / xs.length);
+    };
+    const side = { w: [], b: [] };
+    for (let k = 1; k <= n; k++) {
+      const weight = Math.max(0.5, Math.min(12, spread(w.slice(Math.max(0, k - size), k + 1))));
+      side[grades[k].white ? 'w' : 'b'].push([moveAccuracy(grades[k].loss), weight]);
+    }
+    const accuracy = (list) => {
+      if (!list.length) return null;
+      const weighted = list.reduce((s, [a, x]) => s + a * x, 0) / list.reduce((s, [, x]) => s + x, 0);
+      const harmonic = list.length / list.reduce((s, [a]) => s + 1 / Math.max(a, 1), 0);
+      return (weighted + harmonic) / 2;
+    };
+    return { rv, w, grades, acc: { w: accuracy(side.w), b: accuracy(side.b) } };
+  }
+  function ratings() {
+    const rv = reviewDone();
+    if (!rv) return null;
+    if (!ratingCache || ratingCache.rv !== rv) {
+      try { ratingCache = rateGame(rv); } catch (e) { dropReview(); return null; }
+    }
+    return ratingCache;
+  }
+  const rating = (k) => { const r = ratings(); return r && k > 0 ? r.grades[k] || null : null; };
+
+  // A finished review survives a reload; it belongs to one game (closeKey).
+  try {
+    const d = JSON.parse(localStorage.getItem(REVIEW_KEY) || 'null');
+    if (d && d.v === 1 && d.key === closeKey() && Array.isArray(d.plies) && d.plies.length === S.moves.length + 1 &&
+        d.plies.every((p) => p && (p.turn === 'w' || p.turn === 'b') && Array.isArray(p.book))) {
+      S.review = { key: d.key, nodes: d.nodes, plies: d.plies, done: true };
+    }
+  } catch (e) {}
+
+  const toPly = (a) => {
+    if (a.terminal) return { turn: a.turn, legal: 0, book: [], inBook: false, term: a.terminal === 'checkmate' ? 'checkmate' : 'draw' };
+    const s = a.turn === 'w' ? 1 : -1;
+    return { turn: a.turn, legal: a.legal, book: a.book, inBook: a.inBook, best: a.best, san: a.san,
+             cp: s * a.score, mate: s * a.mate, depth: a.depth, pv: a.pv.slice(0, 6) };
+  };
+
+  let reviewWanted = false;  // Review game was clicked before the engine was ready
+  async function startReview() {
+    if (!S.ready) { reviewWanted = true; return; }
+    if (!over() || reviewFor()) return;
+    const key = closeKey(), moves = S.moves.slice(), gen = ++reviewGen;
+    const ended = S.resigned ? '' : S.st.status;  // decided on the board: mate or a draw
+    S.review = { key, nodes: REVIEW_NODES, plies: [], done: false };
+    ratingCache = null;
+    S.closed = key;
+    renderAll();
+    try {
+      await call('newGame');
+      for (let k = 0; k <= moves.length; k++) {
+        if (gen !== reviewGen) return;
+        if (k === moves.length && ended) {  // the last position's value is exact
+          S.review.plies.push({ turn: turnAfter(k), legal: S.st.legal.length, book: [], inBook: false,
+                                term: ended === 'checkmate' ? 'checkmate' : 'draw' });
+          break;
+        }
+        const a = await call('analyse', { moves: moves.slice(0, k).join(' '), nodes: REVIEW_NODES });
+        if (gen !== reviewGen) return;
+        if (!a || !a.ok) throw new Error('no analysis');
+        S.review.plies.push(toPly(a));
+        renderReview();
+      }
+      S.review.done = true;
+      try { localStorage.setItem(REVIEW_KEY, JSON.stringify({ v: 1, key, nodes: REVIEW_NODES, plies: S.review.plies })); } catch (e) {}
+    } catch (e) {
+      if (gen !== reviewGen) return;
+      S.review = null;
+      toast('The review could not finish');
+    }
+    renderAll();
+  }
+
+  // The status card explains the shown move once the game is reviewed.
+  function explainMove(status, info, pv) {
+    const rv = reviewDone(), n = shownN();
+    if (!n) {
+      status.textContent = 'Start position';
+      info.textContent = 'Step through the moves to see how each one was rated.';
+      return;
+    }
+    const x = rating(n), prev = rv.plies[n - 1], here = rv.plies[n], G = GRADES[x.g];
+    const whose = (x.white ? 'w' : 'b') === S.color ? 'Your' : "TekoEngine's", pct = (v) => Math.round(v) + '%';
+    status.textContent = `${moveLabel(n)}${G.nag} is ${G.word}`;
+    if (here.term === 'checkmate') info.textContent = 'Checkmate.';
+    else if (here.term === 'draw') info.textContent = 'The game ends in a draw here.';
+    else if (x.g === 'best' || x.g === 'book' || x.g === 'forced') info.textContent = `${whose} winning chances: ${pct(x.after)}.`;
+    else {
+      info.textContent = `Best was ${prev.san}. ${whose} winning chances went from ${pct(x.before)} to ${pct(x.after)}.`;
+      if (prev.pv && prev.pv.length > 1) pv.textContent = 'Best line: ' + prev.pv.join(' ');
+    }
+  }
+
+  // White's winning chances over the game (light area from the bottom), with
+  // the weak moves as dots and a line at the shown position.
+  function graphSvg(r) {
+    const n = r.w.length - 1, W = Math.max(1, n), y = (v) => (100 - v).toFixed(2), now = shownN();
+    let dots = '';
+    for (let k = 1; k <= n; k++) {
+      const g = r.grades[k].g;
+      const dy = Math.max(6, Math.min(94, 100 - r.w[k])).toFixed(2);  // keep the dot inside the graph
+      if (WEAK.includes(g)) dots += `<line class="dot q-${g}" x1="${k}" y1="${dy}" x2="${k}" y2="${dy}"/>`;
+    }
+    return `<svg class="grgraph" id="grGraph" viewBox="0 0 ${W} 100" preserveAspectRatio="none" role="img" ` +
+      'aria-label="Graph of White\'s winning chances during the game. Click it to go to a move.">' +
+      `<polygon class="area" points="0,100 ${r.w.map((v, k) => `${k},${y(v)}`).join(' ')} ${W},100"/>` +
+      `<line class="mid" x1="0" y1="50" x2="${W}" y2="50"/><line class="now" x1="${now}" y1="0" x2="${now}" y2="100"/>${dots}</svg>`;
+  }
+
+  function renderReview() {
+    const res = result(), rv = reviewFor(), card = $('gr'), body = $('grBody');
+    card.hidden = !S.ready || !res;
+    $('grStop').hidden = card.hidden || !rv || rv.done;
+    if (card.hidden) return;
+    const focused = body.contains(document.activeElement) ? document.activeElement.dataset.ply : undefined;
+    const total = S.moves.length;
+    if (!rv) {
+      body.innerHTML = '<p class="grnote">TekoEngine goes over every move of the game, rates it and shows what would have been better.</p>' +
+        '<button class="primary wide" id="grStart">Review game</button>';
+      return;
+    }
+    if (!rv.done) {
+      const k = Math.min(rv.plies.length, total);
+      body.innerHTML = `<div class="grprog" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="${total}" ` +
+        `aria-valuenow="${k}"><i style="transform:scaleX(${(k / Math.max(1, total)).toFixed(3)})"></i></div>` +
+        `<p class="grnote">Reviewing move ${Math.min(k + 1, total)} of ${total}…</p>`;
+      return;
+    }
+    const r = ratings();
+    if (!r) return;
+    const you = S.color, eng = you === 'w' ? 'b' : 'w', fmt = (x) => (x === null ? '–' : x.toFixed(1));
+    const count = { w: {}, b: {} };
+    for (let k = 1; k <= total; k++) {
+      const x = r.grades[k], c = count[x.white ? 'w' : 'b'];
+      c[x.g] = (c[x.g] || 0) + 1;
+    }
+    let html = `<p class="grnote">${esc(res.title)}${/[!.]$/.test(res.title) ? '' : '.'} ${esc(res.text)}</p>` +
+      '<h3 class="grh">Accuracy</h3>' +
+      `<div class="gracc"><div><b id="accYou">${fmt(r.acc[you])}</b><small>You</small></div>` +
+      `<div><b id="accEngine">${fmt(r.acc[eng])}</b><small>TekoEngine</small></div></div>` + graphSvg(r) +
+      '<div class="grcounts"><span></span><span class="h">You</span><span class="h">Engine</span>';
+    for (const id of Object.keys(GRADES)) {
+      const a = count[you][id] || 0, b = count[eng][id] || 0;
+      if (id === 'forced' && !a && !b) continue;
+      html += `<span class="k q-${id}"><i></i>${GRADES[id].name}${GRADES[id].nag ? ` <em>${GRADES[id].nag}</em>` : ''}</span>` +
+        `<span class="v">${a}</span><span class="v">${b}</span>`;
+    }
+    html += '</div>';
+    const weak = [];
+    for (let k = 1; k <= total; k++) if ((r.grades[k].white ? 'w' : 'b') === you && WEAK.includes(r.grades[k].g)) weak.push(k);
+    html += '<h3 class="grh">Your mistakes</h3>' + (weak.length
+      ? '<div class="grmoments">' + weak.map((k) => `<button class="q-${r.grades[k].g}" data-ply="${k}" ` +
+          `aria-label="${esc(moveLabel(k))}, ${GRADES[r.grades[k].g].name.toLowerCase()}">${esc(moveLabel(k))}<i>${GRADES[r.grades[k].g].nag}</i></button>`).join('') + '</div>'
+      : '<p class="grnote">None: every move you played held up.</p>');
+    body.innerHTML = html;
+    if (focused !== undefined) {
+      const again = body.querySelector(`[data-ply="${focused}"]`);
+      if (again) again.focus({ preventScroll: true });
     }
   }
 
@@ -1063,7 +1351,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const name = squareAt(e.clientX, e.clientY);
     if (!name) return;
     if (marks.squares.size || marks.arrows.size) { marks.squares.clear(); marks.arrows.clear(); renderBoard(); }
-    if (reviewing()) { go(S.moves.length); return; }
+    if (reviewing() && !reviewDone()) { go(S.moves.length); return; }
     if (!myTurn() && !canPremove()) return;
     if (S.sel && S.sel !== name && targetsFor(S.sel).includes(name)) { commit(S.sel, name, false); return; }
     S.premove = null;  // a new press replaces a queued premove
@@ -1135,6 +1423,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     S.hint = null;
     S.view = null;
     S.premove = null;
+    dropReview();
     save();
     renderAll();
     engineMove();
@@ -1169,6 +1458,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 
   const newGame = async () => {
     resetResign();
+    dropReview();
     Object.assign(S, { moves: [], sel: null, info: null, evalWhite: null, resigned: '', view: null, hint: null, closed: null, premove: null });
     marks.squares.clear();
     marks.arrows.clear();
@@ -1181,6 +1471,29 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   $('again').addEventListener('click', newGame);
   $('view').addEventListener('click', () => { S.closed = closeKey(); $('result').hidden = true; });
   $('resCopy').addEventListener('click', copyPgn);
+  $('resReview').addEventListener('click', startReview);
+  $('grStop').addEventListener('click', () => { dropReview(); renderAll(); });
+  $('grBody').addEventListener('click', (e) => {
+    if (e.target.closest('#grStart')) { startReview(); return; }
+    const b = e.target.closest('[data-ply]');
+    if (b) go(+b.dataset.ply);
+  });
+  // Press or drag along the graph to go through the game.
+  const graphGo = (e) => {
+    const svg = $('grGraph'), r = ratings();
+    if (!svg || !r) return;
+    const box = svg.getBoundingClientRect(), n = r.w.length - 1;
+    const k = Math.round(Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * n);
+    if (k !== shownN()) go(k);
+  };
+  $('grBody').addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !e.target.closest('#grGraph')) return;
+    e.preventDefault();
+    graphGo(e);
+    const up = () => { window.removeEventListener('pointermove', graphGo); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', graphGo);
+    window.addEventListener('pointerup', up);
+  });
   $('copyPgn').addEventListener('click', copyPgn);
   $('pgnClose').addEventListener('click', () => { $('pgnBox').hidden = true; });
   $('pgnBox').addEventListener('click', (e) => { if (e.target === $('pgnBox')) $('pgnBox').hidden = true; });
@@ -1188,6 +1501,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (!S.moves.length) return;
     resetResign();
     do S.moves.pop(); while (S.moves.length && turnAfter(S.moves.length) !== S.color);
+    dropReview();
     Object.assign(S, { sel: null, info: null, resigned: '', view: null, hint: null, premove: null });
     save();
     await refresh();
@@ -1229,7 +1543,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const d = e.data;
     if (d.type === 'ready') {
       S.ready = true;
-      refresh().then(engineMove);
+      refresh().then(() => {
+        engineMove();
+        if (reviewWanted) { reviewWanted = false; startReview(); }
+      });
       return;
     }
     if (d.type === 'error') { S.failed = 'The engine could not start: ' + d.message; renderStatus(); return; }

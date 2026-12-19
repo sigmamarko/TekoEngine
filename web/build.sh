@@ -31,7 +31,7 @@ em++ -std=c++20 -O3 -DNDEBUG -DTEKO_SINGLE_THREAD -Wno-deprecated-enum-enum-conv
   -sMODULARIZE=1 -sEXPORT_NAME=createTeko -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sTOTAL_STACK=16777216 \
   -sDYNAMIC_EXECUTION=0 \
-  -sEXPORTED_FUNCTIONS="['_teko_init','_teko_new_game','_teko_state','_teko_think']" \
+  -sEXPORTED_FUNCTIONS="['_teko_init','_teko_new_game','_teko_state','_teko_think','_teko_analyse']" \
   -sEXPORTED_RUNTIME_METHODS="['cwrap']"
 
 cp "$ROOT/web/index.html" "$ROOT/web/engine-worker.js" "$OUT/"

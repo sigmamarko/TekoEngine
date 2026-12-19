@@ -8,6 +8,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "position.h"
 #include "types.h"
@@ -25,6 +26,10 @@ size_t size();
 
 // A weighted random book move for the position, or MOVE_NONE.
 Move probe(const Position& pos);
+
+// Every book move stored for the position that is legal there (empty if the
+// position is not in the book). Used by the browser page's game review.
+std::vector<Move> moves(const Position& pos);
 
 }  // namespace Book
 }  // namespace teko

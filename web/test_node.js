@@ -48,6 +48,33 @@ createTeko({ wasmBinary }).then((M) => {
   const b = think('', 1000, 0, 1);
   assert.strictEqual(b.book, true);
 
+  // Game review analysis: neutral, ignores the book, stops after a node budget
+  const analyse = (moves, nodes) => JSON.parse(M.cwrap('teko_analyse', 'string', ['string', 'number'])(moves, nodes));
+  const newGame = M.cwrap('teko_new_game', null, []);
+  let a = analyse('', 50000);
+  assert.strictEqual(a.ok, true);
+  assert.strictEqual(a.turn, 'w');
+  assert.strictEqual(a.legal, 20);
+  assert.strictEqual(a.terminal, '');
+  assert.strictEqual(a.inBook, true);
+  assert.ok(a.book.includes('d2d4'), 'the book knows 1.d4: ' + a.book.join(' '));
+  assert.ok(state('').legal.some((m) => m.uci === a.best), 'the best move is legal');
+  assert.ok(a.depth >= 6, 'analyses deep enough: depth ' + a.depth);
+  assert.ok(a.nodes >= 50000 && a.nodes < 51000, 'stops at the node budget: ' + a.nodes);
+  a = analyse(scholar, 50000);
+  assert.strictEqual(a.best, 'h5f7');
+  assert.strictEqual(a.mate, 1);
+  assert.strictEqual(a.inBook, false);
+  a = analyse(scholar + ' h5f7', 50000);
+  assert.strictEqual(a.terminal, 'checkmate');
+  assert.strictEqual(a.legal, 0);
+  assert.strictEqual(analyse('e2e5', 50000).ok, false);
+  newGame();
+  const first = analyse('e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 100000);
+  newGame();
+  const again = analyse('e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 100000);
+  assert.deepStrictEqual(again, first, 'the same analysis from a cleared hash table');
+
   // A timed search from a middlegame position
   const mid = 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6';
   const t0 = Date.now();

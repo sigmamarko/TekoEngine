@@ -1,8 +1,8 @@
 // End-to-end test of the play page in a headless browser: moves by click and
 // drag (lift, hover outline, fly-back), right-click marks and arrows, premoves,
 // take back, review, hint, PGN copy, resign, playing Black, castling and
-// en passant in review, promotion, the game-over card, and phone, pane and
-// dark layouts. Needs Playwright with Chromium:
+// en passant in review, promotion, the game-over card, the game review, and
+// phone, pane and dark layouts. Needs Playwright with Chromium:
 //   npm install playwright && npx playwright install chromium
 // Build the page, serve it, then run the test (screenshots go to the folder given):
 //   web/build.sh
@@ -230,6 +230,49 @@ async function restore(page, state) {
   await page.click('#flip');
   assert.ok(await page.$eval('#result', (el) => el.hidden), 'card stays closed after a re-render');
   await page.click('#flip');
+
+  // 13b. Game review: TekoEngine rates every move of the finished game
+  assert.ok(!(await page.$eval('#gr', (el) => el.hidden)), 'the review card shows once the game is over');
+  await page.click('#grStart');
+  await page.waitForSelector('#accYou', { timeout: 30000 });
+  const accYou = +(await page.textContent('#accYou')), accEngine = +(await page.textContent('#accEngine'));
+  assert.ok(accYou > accEngine && accEngine >= 0 && accYou <= 100, `accuracies: you ${accYou}, engine ${accEngine}`);
+  const rated = await page.locator('#moves .mv').allTextContents();
+  assert.strictEqual(rated[5], 'Nf6??', 'Nf6 is a blunder');
+  assert.strictEqual(rated[6], 'Qxf7#', 'the mate carries no mark');
+  assert.strictEqual(await page.locator('#moves .mv').nth(6).getAttribute('aria-label'), 'Qxf7#, best');
+  assert.strictEqual(await page.locator('.sq[data-sq="f7"] .badge').textContent(), '✓', 'badge on the last move');
+  assert.strictEqual(await page.textContent('#status'), '4. Qxf7# is the best move');
+  await page.locator('#moves .mv').nth(5).click();
+  assert.strictEqual(await page.textContent('#status'), '3… Nf6?? is a blunder');
+  assert.ok((await page.textContent('#info')).startsWith('Best was '), await page.textContent('#info'));
+  assert.ok(await page.locator('#arrows g').count() >= 1, 'an arrow shows the better move');
+  assert.ok(/1\. e4\S* e5\S* 2\. Bc4\S* Nc6\S* 3\. Qh5\S* Nf6\?\? 4\. Qxf7# 1-0/.test(await page.evaluate(() => {
+    document.getElementById('resCopy').click();  // PGN with the ratings, read back from the clipboard
+    return new Promise((ok) => setTimeout(() => navigator.clipboard.readText().then(ok), 300));
+  })), 'the PGN carries the ratings');
+  await page.screenshot({ path: OUT + '/review.png' });
+  const graph = await page.locator('#grGraph').boundingBox();
+  await page.mouse.click(graph.x + 2, graph.y + graph.height / 2);
+  assert.strictEqual(await page.textContent('#status'), 'Start position', 'the graph jumps to the start');
+  await page.reload();
+  await page.waitForSelector('#accYou', { timeout: 20000 });
+  assert.strictEqual(+(await page.textContent('#accYou')), accYou, 'the review survives a reload');
+  assert.ok(await page.$eval('#result', (el) => el.hidden), 'no result card over a reviewed game');
+  const saved = await page.evaluate(() => ({ play: localStorage.getItem('teko-play-v1'), review: localStorage.getItem('teko-review-v1') }));
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const pp = await phone.newPage();
+  watch(pp, 'phone-review');
+  await pp.addInitScript((st) => { localStorage.setItem('teko-play-v1', st.play); localStorage.setItem('teko-review-v1', st.review); }, saved);
+  await pp.goto(URL);
+  await pp.waitForSelector('#accYou', { timeout: 20000 });
+  await pp.screenshot({ path: OUT + '/phone-review.png', fullPage: true });
+  assert.ok(!(await pp.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'no horizontal overflow with the review');
+  await phone.close();
+  await page.click('#undo');
+  await waitYourMove(page);
+  assert.ok(await page.$eval('#gr', (el) => el.hidden), 'take back drops the review');
+  assert.strictEqual(await page.locator('#moves .nag').count(), 0, 'no ratings in a game that goes on');
 
   // 14. Layouts: 720 px pane (two columns), phones, dark theme
   const shoot = async (w, h, name, mobile) => {
