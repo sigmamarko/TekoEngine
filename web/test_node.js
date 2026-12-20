@@ -49,7 +49,8 @@ createTeko({ wasmBinary }).then((M) => {
   assert.strictEqual(b.book, true);
 
   // Game review analysis: neutral, ignores the book, stops after a node budget
-  const analyse = (moves, nodes) => JSON.parse(M.cwrap('teko_analyse', 'string', ['string', 'number'])(moves, nodes));
+  const analyse = (moves, nodes, lines = 1) =>
+    JSON.parse(M.cwrap('teko_analyse', 'string', ['string', 'number', 'number'])(moves, nodes, lines));
   const newGame = M.cwrap('teko_new_game', null, []);
   let a = analyse('', 50000);
   assert.strictEqual(a.ok, true);
@@ -74,6 +75,17 @@ createTeko({ wasmBinary }).then((M) => {
   newGame();
   const again = analyse('e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 100000);
   assert.deepStrictEqual(again, first, 'the same analysis from a cleared hash table');
+  assert.ok(first.pvUci.length === first.pv.length && first.pvUci[0] === first.best, 'the line in UCI too');
+
+  // Several lines: different first moves, best first, each with its line
+  const top3 = analyse('e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 150000, 3);
+  const rank = (l) => (l.mate > 0 ? 1e5 - l.mate : l.mate < 0 ? -1e5 - l.mate : l.score);
+  assert.strictEqual(top3.lines.length, 3);
+  assert.strictEqual(new Set(top3.lines.map((l) => l.best)).size, 3, 'three different moves');
+  assert.ok(rank(top3.lines[0]) >= rank(top3.lines[1]) && rank(top3.lines[1]) >= rank(top3.lines[2]), 'best line first');
+  assert.strictEqual(top3.best, top3.lines[0].best);
+  assert.ok(top3.lines.every((l) => l.pvUci.length === l.pv.length && l.pvUci[0] === l.best), 'every line in UCI');
+  console.log('top 3:', top3.lines.map((l) => `${l.san} ${l.mate ? '#' + l.mate : l.score}`).join(' | '));
 
   // A limited strength: no book, a small node budget, varied moves
   const weak = [];

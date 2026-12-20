@@ -5,7 +5,8 @@
 //   teko_state(moves)  legal moves (UCI + SAN), check, game status, move history in SAN
 //   teko_think(moves, movetimeMs, depth, defensive, elo)  the engine's move and its analysis;
 //                      elo > 0 plays at that strength (the strength limit), 0 at full strength
-//   teko_analyse(moves, nodes)  a neutral, book-free analysis for the game review
+//   teko_analyse(moves, nodes, lines)  a neutral, book-free analysis for the game review,
+//                      with up to 5 best lines (MultiPV)
 //   teko_new_game()    forget the hash table and histories
 // The build is single-threaded (TEKO_SINGLE_THREAD): a search runs to the end
 // inside teko_think, so the page calls it from a Web Worker.
@@ -123,6 +124,32 @@ std::string pv_json(const Position& pos, const SearchResult& r) {
     return os.str();
 }
 
+// One analysis line as JSON fields: its first move (UCI and SAN), its score for
+// the side to move (0 when `mate` is set), mate in moves (negative: being
+// mated), and the line in SAN and in UCI (at most 12 moves).
+std::string line_fields(const Position& pos, Value score, const std::vector<Move>& pv) {
+    int mate = 0;
+    Value v = score == VALUE_NONE || score == -VALUE_INFINITE ? VALUE_DRAW : score;
+    if (std::abs(v) >= VALUE_MATE_IN_MAX_PLY && std::abs(v) <= VALUE_MATE)
+        mate = v > 0 ? (VALUE_MATE - v + 1) / 2 : -(VALUE_MATE + v) / 2;
+    std::ostringstream san, uci;
+    Position line = pos;
+    int n = 0;
+    for (Move m : pv) {
+        if (!is_ok(m) || !MoveList<LEGAL>(line).contains(m) || n >= 12) break;
+        san << (n ? "," : "") << quoted(to_san(line, m));
+        uci << (n ? "," : "") << quoted(move_to_uci(m));
+        line.do_move(m);
+        ++n;
+    }
+    Position first = pos;
+    std::ostringstream os;
+    os << "\"best\":" << quoted(move_to_uci(pv[0])) << ",\"san\":" << quoted(to_san(first, pv[0]))
+       << ",\"score\":" << (mate ? 0 : v) << ",\"mate\":" << mate << ",\"pv\":[" << san.str() << "],\"pvUci\":["
+       << uci.str() << "]";
+    return os.str();
+}
+
 }  // namespace
 
 extern "C" {
@@ -208,7 +235,7 @@ EMSCRIPTEN_KEEPALIVE const char* teko_think(const char* moves, int movetimeMs, i
 // same review on any device once the hash table is cleared. Also reports the
 // book moves stored for the position. A position without legal moves comes
 // back with `terminal` set to "checkmate" or "stalemate" and no search.
-EMSCRIPTEN_KEEPALIVE const char* teko_analyse(const char* moves, int nodes) {
+EMSCRIPTEN_KEEPALIVE const char* teko_analyse(const char* moves, int nodes, int lines) {
     Position pos;
     if (!build_position(pos, moves)) {
         Out = "{\"ok\":false}";
@@ -219,7 +246,8 @@ EMSCRIPTEN_KEEPALIVE const char* teko_analyse(const char* moves, int nodes) {
 
     std::ostringstream os;
     os << "{\"ok\":true,\"turn\":\"" << (pos.side_to_move() == WHITE ? 'w' : 'b') << "\",\"legal\":" << legal.size()
-       << ",\"inBook\":" << (book.empty() ? "false" : "true") << ",\"book\":[";
+       << ",\"check\":" << (pos.checkers() ? "true" : "false") << ",\"inBook\":" << (book.empty() ? "false" : "true")
+       << ",\"book\":[";
     for (size_t i = 0; i < book.size(); ++i) os << (i ? "," : "") << quoted(move_to_uci(book[i]));
     os << "]";
     if (!legal.size()) {
@@ -232,14 +260,28 @@ EMSCRIPTEN_KEEPALIVE const char* teko_analyse(const char* moves, int nodes) {
     Defense.enabled = false;
     Threads.useBook = false;
     Threads.skill = 100;
-    Threads.multiPV = 1;
+    Threads.multiPV = size_t(std::clamp(lines, 1, 5));
     SearchLimits limits;
     limits.startTime = now();
     limits.nodes = uint64_t(std::clamp(nodes, 1000, 5000000));
     SearchResult r = Search::run(pos, limits);
+    const bool several = Threads.multiPV > 1;
+    Threads.multiPV = 1;
     Threads.useBook = true;
 
-    os << ",\"terminal\":\"\"," << result_fields(pos, r) << ",\"pv\":" << pv_json(pos, r) << "}";
+    // With several lines, all of them come from the last full iteration, so
+    // their scores compare; with one, the result is the search's own.
+    std::vector<std::pair<Value, std::vector<Move>>> top;
+    const auto& last = Threads.main()->lastLines;
+    if (several && !last.empty())
+        for (const RootMove& rm : last) top.emplace_back(rm.score, rm.pv);
+    else
+        top.emplace_back(r.score, r.pv.empty() ? std::vector<Move>{r.bestMove} : r.pv);
+
+    os << ",\"terminal\":\"\",\"depth\":" << r.depth << ",\"nodes\":" << r.nodes << ","
+       << line_fields(pos, top[0].first, top[0].second) << ",\"lines\":[";
+    for (size_t i = 0; i < top.size(); ++i) os << (i ? "," : "") << "{" << line_fields(pos, top[i].first, top[i].second) << "}";
+    os << "]}";
     Out = os.str();
     return Out.c_str();
 }

@@ -270,7 +270,7 @@ void ThreadPool::start_thinking(const Position& pos, const SearchLimits& lim, bo
 
     // Multi-line search, and the strength limit (a node budget and candidate lines)
     searchLines = std::max<size_t>(1, std::min(multiPV, rootMoves.size()));
-    main()->skillLines.clear();
+    main()->lastLines.clear();
     if (skill < 100 && !rootMoves.empty()) {
         const Search::SkillParams sp = Search::skill_params(skill);
         searchLines = std::max(searchLines, std::min(sp.lines, rootMoves.size()));
@@ -364,11 +364,11 @@ void SearchThread::main_search() {
     // after adding Gaussian noise to their scores. Mates count as 15 pawns, so
     // the weakest levels can miss one too.
     const RootMove* chosen = &best->rootMoves[0];
-    if (Threads.skill < 100 && !skillLines.empty()) {
+    if (Threads.skill < 100 && !lastLines.empty()) {
         static PRNG rng(uint64_t(now()) ^ 0x5DEECE66DULL);
         const double noise = Search::skill_params(Threads.skill).noise;
         double top = -1e18;
-        for (const RootMove& line : skillLines) {
+        for (const RootMove& line : lastLines) {
             const double s = std::clamp(int(line.score), -1500, 1500) + noise * gaussian(rng);
             if (s > top) {
                 top = s;
@@ -477,7 +477,8 @@ void SearchThread::search() {
         if (isMain && !Threads.silent && !Threads.stop)
             for (size_t i = 0; i < lines; ++i) sync_println(pv_info(*this, rootDepth, i));
         if (lines > 1 && !Threads.stop) bestValue = rootMoves[0].score;  // the best line, for the checks below
-        if (isMain && Threads.skill < 100 && !Threads.stop) skillLines.assign(rootMoves.begin(), rootMoves.begin() + lines);
+        if (isMain && (lines > 1 || Threads.skill < 100) && !Threads.stop)
+            lastLines.assign(rootMoves.begin(), rootMoves.begin() + lines);
 
         if (Threads.limits.mate && bestValue >= VALUE_MATE_IN_MAX_PLY &&
             VALUE_MATE - bestValue <= 2 * Threads.limits.mate)

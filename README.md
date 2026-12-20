@@ -56,20 +56,43 @@ the link can open it.
   the game for any chess program.
 * **Game review:** when a game ends, **Review game** has TekoEngine go back
   over every move. It takes about 0.2 seconds a position.
-  * **Accuracy:** a figure for each side.
-  * **Graph:** White's winning chances over the game. Click or drag along it
-    to move through the game.
-  * **Ratings:** every move is rated best, excellent, good, book,
-    inaccuracy (?!), mistake (?) or blunder (??). The panel counts each
-    rating for both sides and lists your mistakes as buttons.
-  * **Stepping through the game:** the panel says how the shown move was
-    rated, which move was best and how the winning chances changed. A green
-    arrow on the board shows the better move.
+  * **Ratings:** every move gets one of these ratings.
+    * **Brilliant (!!):** a sound sacrifice.
+    * **Great (!):** the only good move.
+    * **Best**, **Excellent** and **Good**.
+    * **Book:** known opening theory.
+    * **Inaccuracy (?!)**, **Mistake (?)** and **Blunder (??)**.
+    * **Miss (✗):** the opponent's error left a chance, and the move let it
+      go.
+    * **Only move:** there was no choice.
+  * **Accuracy and game rating:** each side gets an accuracy figure, and the
+    rating that accuracy goes with. The ratings were measured on TekoEngine
+    games of known strength ([docs/RESULTS.md](docs/RESULTS.md), section 8).
+  * **Game phases:** accuracy in the opening, middlegame and endgame.
+  * **Graph and key moments:** White's winning chances over the game, with
+    the key moves marked. Click or drag along the graph, or jump from one
+    key moment to the next.
+  * **Explanations:** for the shown move, the panel gives:
+    * why it got its rating ("It loses a knight after Bxe5", "It allows mate
+      in 2", "It misses a chance to win a rook");
+    * the best move and its line, and the line after the move played;
+    * how the winning chances changed.
+
+    A green arrow shows the better move.
+  * **Engine lines:** the engine's three best lines for the position shown.
+  * **Explore:** move a piece on the board of a reviewed game to try a line
+    of your own. The engine's lines and evaluation follow as you go.
+  * **Retry your mistakes:** go back to each of your mistakes and look for a
+    better move, or show the solution.
+  * **Opening names:** from the ECO classification.
+  * **Annotated PGN:** **Copy PGN** adds the ratings, the evaluations and the
+    best moves as comments.
   * **How it works:** the review uses the neutral engine, without the draw
-    value or the cautious weights, so the ratings are not slanted. Each
-    position gets the same fixed amount of search, so a game always gets the
-    same review. The ratings also appear in the copied PGN, and the review is
-    kept with the game.
+    value or the cautious weights, so the ratings are not slanted.
+    * It searches two lines per position, which the Great rating needs.
+    * Every position gets the same fixed amount of search, so a game always
+      gets the same review.
+    * The review is kept with the game.
 * **Settings**:
   * **You play** picks your colour. When you play Black, the engine moves
     first.
@@ -243,7 +266,11 @@ follows the same order.
    best these dials allow. The round added 3,480 games.
 10. **Game review and a chosen strength.** These were added for the browser
     page.
-    * **The game review** uses a neutral analysis call.
+    * **The game review** uses a neutral analysis call with the two best
+      lines. It rates every move from Brilliant to Blunder, explains the
+      ratings, and estimates a game rating from accuracy. That estimate was
+      measured on 168 self-play games at known strengths
+      ([docs/RESULTS.md](docs/RESULTS.md), section 8).
     * **The strength limit** (Skill 0-100) combines a node budget, several
       candidate moves (MultiPV) and Gaussian noise on their scores.
     * **Calibration:** each Skill setting played Stockfish's rated levels,
@@ -472,6 +499,12 @@ Rebuild afterwards.
   by `tools/fetch_assets.sh` and not included in this repository.
 * **Test framework:** [python-chess](https://github.com/niklasf/python-chess)
   for matches and as a move-generation oracle.
+* **Opening names:** the ECO classification from the npm package
+  [eco-chess](https://www.npmjs.com/package/eco-chess) 1.0.3 (MIT licence,
+  Copyright (c) Harijs Deksnis). `tools/make_openings.py` converts it into
+  `web/openings.js`.
+* **Win-probability and accuracy formulas:** the models lichess publishes for
+  its analysis, reimplemented in `web/review-core.js`.
 * **Research:**
   * Chess Programming Wiki on [contempt](https://www.chessprogramming.org/Contempt_Factor),
     [draws](https://www.chessprogramming.org/Draw),

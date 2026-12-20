@@ -259,16 +259,37 @@ async function restore(page, state) {
   assert.strictEqual(await page.textContent('#status'), '4. Qxf7# is the best move');
   await page.locator('#moves .mv').nth(5).click();
   assert.strictEqual(await page.textContent('#status'), '3… Nf6?? is a blunder');
-  assert.ok((await page.textContent('#info')).startsWith('Best was '), await page.textContent('#info'));
+  const why = await page.textContent('#info');
+  assert.ok(why.startsWith('It allows mate in 1') && why.includes('Best was '), why);
   assert.ok(await page.locator('#arrows g').count() >= 1, 'an arrow shows the better move');
-  assert.ok(/1\. e4\S* e5\S* 2\. Bc4\S* Nc6\S* 3\. Qh5\S* Nf6\?\? 4\. Qxf7# 1-0/.test(await page.evaluate(() => {
+  const annotated = (await page.evaluate(() => {
     document.getElementById('resCopy').click();  // PGN with the ratings, read back from the clipboard
     return new Promise((ok) => setTimeout(() => navigator.clipboard.readText().then(ok), 300));
-  })), 'the PGN carries the ratings');
+  })).replace(/\s+/g, ' ');
+  assert.ok(/Nf6\?\? \{\[%eval #1\] Blunder\. Best was /.test(annotated), 'the PGN explains the blunder: ' + annotated);
+  assert.ok(/1\. e4\S* e5\S* 2\. Bc4\S* Nc6\S* 3\. Qh5\S* Nf6\?\? 4\. Qxf7# 1-0/.test(annotated.replace(/\{[^}]*\}\s*/g, '')),
+            'the PGN carries the ratings: ' + annotated);
+  assert.ok((await page.textContent('#rateYou')).startsWith('Game rating'), 'an estimated game rating');
+  assert.strictEqual(await page.locator('#grPhases .pill').count(), 6, 'phase grades for both sides');
+  await page.waitForFunction(() => document.querySelectorAll('#elines .eline').length === 3, null, { timeout: 20000 });
   await page.screenshot({ path: OUT + '/review.png' });
+  await page.locator('#grGraph').scrollIntoViewIfNeeded();
   const graph = await page.locator('#grGraph').boundingBox();
   await page.mouse.click(graph.x + 2, graph.y + graph.height / 2);
   assert.strictEqual(await page.textContent('#status'), 'Start position', 'the graph jumps to the start');
+  await page.click('#grNext');
+  assert.strictEqual(await page.textContent('#status'), '3… Nf6?? is a blunder', 'the next key moment');
+  // Explore: a move on the board of a reviewed game starts a line of its own
+  await page.click('#navFirst');
+  await page.waitForFunction(() => document.querySelectorAll('#elines .eline').length === 3, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelectorAll('.sq.mine').length > 0);
+  await sq(page, 'd2').click();
+  await sq(page, 'd4').click();
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Exploring');
+  assert.ok((await page.textContent('#info')).startsWith('Your line: 1. d4'));
+  await page.waitForFunction(() => document.querySelectorAll('#elines .eline').length === 3, null, { timeout: 20000 });
+  await page.click('#live');
+  assert.strictEqual(await page.textContent('#status'), 'Start position', 'back from exploring');
   await page.reload();
   await page.waitForSelector('#accYou', { timeout: 20000 });
   assert.strictEqual(+(await page.textContent('#accYou')), accYou, 'the review survives a reload');
@@ -287,6 +308,31 @@ async function restore(page, state) {
   await waitYourMove(page);
   assert.ok(await page.$eval('#gr', (el) => el.hidden), 'take back drops the review');
   assert.strictEqual(await page.locator('#moves .nag').count(), 0, 'no ratings in a game that goes on');
+
+  // 13c. Retry your mistakes (restored: the player is mated after 2.g4)
+  await restore(page, { moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'], color: 'w', level: 'full', defensive: true, flipped: false });
+  await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
+  await page.click('#resReview');
+  await page.waitForSelector('#grRetry', { timeout: 30000 });
+  assert.ok((await page.locator('#moves .mv').nth(2).textContent()).startsWith('g4??'), 'g4 is a blunder');
+  await page.click('#grRetry');
+  await page.waitForFunction(() => /^Retry 1 of \d+$/.test(document.getElementById('status').textContent));
+  const tries = +(await page.textContent('#status')).split(' of ')[1];
+  for (let i = 0; i < tries; i++) {
+    const g4 = await page.locator('#info').textContent();
+    if (g4.includes('2. g4')) {  // play the same blunder again: not accepted
+      await page.waitForFunction(() => document.querySelectorAll('.sq.mine').length > 0);
+      await sq(page, 'g2').click();
+      await sq(page, 'g4').click();
+      await page.waitForFunction(() => document.getElementById('info').textContent.includes('Try again'), null, { timeout: 15000 });
+    }
+    await page.click('#altActs [data-act=solution]');
+    assert.ok((await page.textContent('#info')).startsWith('The best move was'));
+    await page.click('#altActs [data-act=next]');
+  }
+  assert.strictEqual(await page.textContent('#status'), 'Retry finished');
+  await page.click('#altActs [data-act=exit]');
+  assert.ok((await page.textContent('#status')).includes(' is '), 'back in the review');
 
   // 14. Layouts: 720 px pane (two columns), phones, dark theme
   const shoot = async (w, h, name, mobile) => {

@@ -378,3 +378,49 @@ Both are within the noise of an even score.
 
 TekoEngine had no time losses, illegal moves or crashes in these 1,696 games.
 Stockfish lost on time once.
+
+## 8. Game review: estimated game rating
+
+After a game, the browser page's review gives each side an accuracy, and a
+**game rating**: the strength that accuracy usually goes with.
+
+**Method** (`tools/game_rating.js`):
+
+* **Games:** TekoEngine played itself at 14 known strengths (UCI_Elo 400 to
+  3000, section 7), 12 games each and up to 200 plies, with the browser build
+  and the book off.
+* **Review:** every game was reviewed exactly as the page does it. The
+  neutral engine gave every position 250,000 nodes and two lines, and the
+  accuracies used `web/review-core.js`.
+* **Samples:** both sides of each game count, so each strength has 24
+  accuracy samples. There were 168 games, about 144 plies each.
+
+| UCI_Elo | Mean accuracy | Standard deviation |
+|---|---|---|
+| 400 | 69.6 | 12.3 |
+| 600 | 73.5 | 10.7 |
+| 800 | 78.5 | 6.8 |
+| 1000 | 84.2 | 6.4 |
+| 1200 | 80.9 | 10.3 |
+| 1400 | 87.1 | 7.3 |
+| 1600 | 89.7 | 4.2 |
+| 1800 | 90.4 | 2.4 |
+| 2000 | 92.1 | 2.2 |
+| 2200 | 92.3 | 2.6 |
+| 2400 | 94.8 | 1.6 |
+| 2600 | 95.3 | 3.3 |
+| 2800 | 98.3 | 0.9 |
+| 3000 | 98.7 | 0.7 |
+
+The page maps a game's accuracy to a rating by interpolating this table. The
+1000 and 1200 rows are out of order, so they are pooled into one point
+(82.5 → 1100), which keeps the table rising.
+
+**Caveats.**
+
+* **One game says little.** At low strength the spread is over 10 accuracy
+  points, which is several hundred Elo.
+* **The top end saturates.** At 2800 and above the review's own search
+  rarely finds an error, so accuracies bunch near 99.
+* **It is TekoEngine's scale.** The games were engine against engine. A
+  human with the same accuracy need not have the same rating.

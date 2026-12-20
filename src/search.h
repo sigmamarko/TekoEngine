@@ -100,7 +100,7 @@ class SearchThread {
     Key rootSalt = 0;
 
     // Main thread only
-    std::vector<RootMove> skillLines;  // top lines of the last full iteration (strength limit)
+    std::vector<RootMove> lastLines;  // top lines of the last full iteration (MultiPV, strength limit)
     TimeManager tm;
     double bestMoveChanges = 0;
     Value previousIterationScore = VALUE_NONE;
