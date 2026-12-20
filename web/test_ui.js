@@ -3,7 +3,9 @@
 // take back, review, hint, PGN copy, resign, playing Black, castling and
 // en passant in review, promotion, the strength scales, live move ratings, the
 // game-over card, exploring a finished game, the game review, smooth play with
-// rating symbols and the coach's notes, and phone, pane and dark layouts. Needs Playwright with Chromium:
+// rating symbols and the coach's notes, the human opening book, board and
+// piece looks, the phone strip and folding settings, and phone, pane and dark
+// layouts. Needs Playwright with Chromium:
 //   npm install playwright && npx playwright install chromium
 // Build the page, serve it, then run the test (screenshots go to the folder given):
 //   web/build.sh
@@ -82,7 +84,9 @@ async function restore(page, state) {
   await sq(page, 'e4').click();
   await waitMoves(page, 2);
   await waitYourMove(page);
-  console.log('after 1.e4:', await page.textContent('#info'));
+  const replyInfo = await page.textContent('#info');
+  console.log('after 1.e4:', replyInfo);
+  assert.ok(/from its opening book$/.test(replyInfo), 'at Casual it answers 1.e4 from its human book');
 
   // 2b. Live ratings: switched on mid-game, the moves so far get rated, each
   // with its symbol on the board, in the move list and in the coach's note
@@ -98,6 +102,8 @@ async function restore(page, state) {
   await page.waitForFunction(() => document.getElementById('coach').hidden && !document.querySelector('#moves.rated'));
 
   // 3. Drag g1 to f3
+  await page.locator('#board').scrollIntoViewIfNeeded();  // the settings scrolled it away
+  await page.waitForTimeout(100);
   const a = await sq(page, 'g1').boundingBox(), b = await sq(page, 'f3').boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
@@ -409,6 +415,41 @@ async function restore(page, state) {
   assert.strictEqual(await page.locator('.sq[data-sq="e4"] .pc[data-probe="e4"]').count(), 1, 'the pawn on e4 was never redrawn');
   await page.waitForTimeout(600);
   await page.screenshot({ path: OUT + '/coach.png' });
+
+  // 13e. Looks: board colours, piece styles and the page theme apply at once and are kept
+  await page.click('#boards [data-board-opt=brown]');
+  await page.waitForTimeout(450);  // the squares fade to their new colours
+  assert.strictEqual(await page.$eval('.sq.l:not(.last):not(.sel)', (e) => getComputedStyle(e).backgroundColor), 'rgb(240, 217, 181)', 'brown squares');
+  await page.click('#pieceStyles [data-pieces-opt=wood]');
+  assert.ok((await page.$eval('#board .pc.w', (e) => getComputedStyle(e).getPropertyValue('--fill'))).includes('ww'), 'wood pieces');
+  await page.click('#pageThemes [data-page=dark]');
+  await page.locator('#setCard').screenshot({ path: OUT + '/looks.png' });
+  await page.reload();
+  await waitYourMove(page);
+  assert.deepStrictEqual(await page.evaluate(() => { const d = document.documentElement.dataset; return [d.board, d.pieces, d.theme]; }),
+                         ['brown', 'wood', 'dark'], 'the looks are kept');
+  assert.strictEqual(await page.getAttribute('#boards [data-board-opt=brown]', 'aria-checked'), 'true');
+  await page.screenshot({ path: OUT + '/brown-wood.png' });
+  for (const [sel, v] of [['#boards [data-board-opt=green]', 0], ['#pieceStyles [data-pieces-opt=classic]', 0], ['#pageThemes [data-page=auto]', 0]]) await page.click(sel);
+
+  // 13f. Phones: the settings fold behind their heading, and the moves are one strip
+  // scrolled to the newest move
+  const pc = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const strip = await pc.newPage();
+  watch(strip, 'phone-strip');
+  await strip.addInitScript((mv) => localStorage.setItem('teko-play-v1', JSON.stringify({ moves: mv, color: 'w', flipped: false })),
+                            ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5', 'c2c3', 'd7d6', 'e1g1', 'e8g8', 'b1d2', 'a7a6']);
+  await strip.goto(URL);
+  await waitYourMove(strip);
+  assert.ok(await strip.$eval('#setBody', (e) => e.hidden), 'settings are folded on a phone');
+  await strip.click('#setFold');
+  await strip.waitForFunction(() => !document.getElementById('setBody').hidden && document.getElementById('setFold').getAttribute('aria-expanded') === 'true');
+  await strip.waitForFunction(() => document.getElementById('moves').scrollLeft > 0, null, { timeout: 5000 });
+  const sm = await strip.$eval('#moves', (e) => ({ sw: e.scrollWidth, cw: e.clientWidth, h: e.clientHeight }));
+  assert.ok(sm.sw > sm.cw && sm.h < 60, 'one strip of moves: ' + JSON.stringify(sm));
+  assert.ok(!(await strip.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'no horizontal overflow with the strip');
+  await strip.screenshot({ path: OUT + '/phone-strip.png', fullPage: true });
+  await pc.close();
 
   // 14. Layouts: 720 px pane (two columns), phones, dark theme
   const shoot = async (w, h, name, mobile) => {

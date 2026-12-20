@@ -108,8 +108,14 @@ the link can open it.
         Expert (2000) and Full.
       * It plays like a person: natural moves, but it grabs material, hangs
         pieces and misses tactics at the lower levels.
+      * It opens like one too, from a hand-made book of common club openings
+        (the Italian, Ruy Lopez, Sicilian, French, Caro-Kann, Queen's Gambit,
+        London and more). Weaker levels leave it sooner: after 3 plies at
+        Beginner, 6 at Club and 11 at Expert.
       * The numbers are an estimate anchored on a player's feedback, not an
         official rating ([docs/RESULTS.md](docs/RESULTS.md), section 9).
+        They were retuned after a second report that Club (1200) felt like an
+        800.
     * **Real feel** is the measured engine scale.
       * The slider runs from 400 to 2,950 Elo, plus Full.
       * Presets: Beginner (600), Casual (1000), Club (1600), Strong (2200)
@@ -155,6 +161,14 @@ the link can open it.
   * All of this follows the system's reduced-motion setting.
 * The bar beside the board shows the engine's evaluation from White's side,
   and the panel shows the line it expects.
+* **Looks** (in Settings):
+  * five board colours: Green, Brown, Blue, Grey and Purple;
+  * four piece styles: Classic, Flat, Wood and Glass (the same shapes, with
+    different finishes);
+  * the page theme: Auto, Light or Dark.
+* **On phones** the header is compact and the moves are one strip that
+  scrolls to the newest move. Settings fold behind their heading: folded on
+  phones and open on wide screens, unless you change it.
 * The game and the settings are remembered in your browser.
 
 The browser version is the same engine and opening book, with three
@@ -341,6 +355,10 @@ follows the same order.
     * **Three fixes came from reading its games:** odd openings (1.h4,
       1…Nh6), random moves when far ahead, and no mate against a lone
       king. Each was fixed and the levels measured again.
+    * **Retuned:** a second report found Club (1200) played like an 800.
+      The gap is now 250 up to 1,200, narrowing to 100 at 2,400. The levels
+      now open from a human opening book, and they were measured again with
+      it.
 
 ## Results
 

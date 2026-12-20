@@ -120,6 +120,21 @@ createTeko({ wasmBinary }).then((M) => {
   assert.strictEqual(st.status, 'checkmate', `level 16 mates a lone king (${(lone.length - 44 + 1) >> 1} moves)`);
   console.log(`level 16 mated a lone king in ${(lone.length - 44 + 1) >> 1} moves`);
 
+  // The human opening book (chess.com-feel strengths): every line is legal,
+  // picks follow the weights and stop at the level's depth, transpositions meet
+  const BOOK = require('./human-book.js');
+  const bookLines = BOOK.lines();
+  assert.ok(bookLines.length >= 150, 'the human book has its lines: ' + bookLines.length);
+  for (const line of bookLines) assert.ok(state(line.join(' ')).ok, 'a legal book line: ' + line.join(' '));
+  const firsts = {};
+  for (let i = 0; i < 4000; i++) { const m = BOOK.pick([], 30); firsts[m] = (firsts[m] || 0) + 1; }
+  assert.ok(firsts.e2e4 > 2000 && firsts.e2e4 < 2400 && firsts.d2d4 > 1000 && firsts.d2d4 < 1400, 'first moves follow the weights: ' + JSON.stringify(firsts));
+  assert.strictEqual(BOOK.pick(['e2e4', 'e7e5'], -14), null, 'the weakest level leaves the book after 2 plies');
+  assert.ok(BOOK.pick(['e2e4', 'e7e5'], 30) !== null, 'a club level stays in it longer');
+  assert.strictEqual(BOOK.pick(['a2a3'], 50), null, 'out of book after an odd move');
+  assert.ok(BOOK.moves(['e2e4', 'b8c6', 'g1f3', 'e7e5']).some(([m]) => m === 'f1c4'), 'transpositions meet (1.e4 Nc6 2.Nf3 e5)');
+  console.log(`human book: ${bookLines.length} lines, ${BOOK.size()} positions; first moves ${JSON.stringify(firsts)}`);
+
   // A timed search from a middlegame position
   const mid = 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6';
   const t0 = Date.now();

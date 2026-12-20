@@ -466,7 +466,8 @@ Of these it plays the one with the highest (1 − x)² · glance +
 centipawns. Below level 0 the noise grows by 4 centipawns per level (100
 more at −25), and one more natural-looking move is considered per 2
 levels. Scores are capped at ±15 pawns, and a mate in n plies the searches
-see counts 20 pawns less n centipawns. The book is off.
+see counts 20 pawns less n centipawns. The engine's own book is off: the
+openings come from a human book (below).
 
 * **Level 0** goes by appearances: it takes material and develops to active
   squares, and hangs pieces and walks into tactics.
@@ -474,14 +475,33 @@ see counts 20 pawns less n centipawns. The book is off.
   tactics, and misses longer ones.
 * **Level 100** is close to a node-limited search.
 
+**Openings** (`web/human-book.js`, used by the page and by the measuring
+tools alike):
+
+* **The book:** a hand-made tree of common club openings, with a relative
+  frequency at every branch: 1.e4 55, 1.d4 30, 1.Nf3 5, 1.c4 5 and a few
+  rarer moves.
+  * Against 1.e4: 1…e5, the Sicilian, French, Caro-Kann and Scandinavian.
+  * After 1.e4 e5: the Italian, Ruy Lopez, Scotch and others.
+  * Against 1.d4: the Queen's Gambit, London, Nimzo-Indian, King's Indian,
+    Grünfeld and Dutch.
+  * It holds 179 lines and 320 positions, and transpositions meet.
+* **How deep:** a level plays from the book for its first round(3 + level/8)
+  plies, between 2 and 14, while the position is in it. It then works the
+  moves out as above.
+* **The frequencies** are an estimate of what club players choose, not
+  counted from a game database.
+
 Three rules came from looking at the first version's games:
 
 * **Only some moves considered.** The first version chose among all legal
   moves. In quiet positions the noise outweighed the small differences
-  between natural and odd moves. In 23 games at the presets, 20 of the 46
-  first moves pushed a rook's or knight's pawn or put a knight on the rim
-  (1.h4, 1.g4, 1.Na3, 1…Nh6). With the filter, 18 of 120 did, in the 60
-  games below.
+  between natural and odd moves.
+  * In 23 games at the presets, 20 of the 46 first moves pushed a rook's or
+    knight's pawn or put a knight on the rim (1.h4, 1.g4, 1.Na3, 1…Nh6).
+  * With the filter, 18 of 120 did.
+  * With the filter and the book, 4 of 120 did, in the 60 games below. White
+    opened 1.e4 or 1.d4 in 54 of them.
 * **Mates beat material.** A first version capped mates at 15 pawns too.
   When it was already far ahead, every safe move looked the same, so it
   moved at random.
@@ -491,15 +511,13 @@ Three rules came from looking at the first version's games:
   games at level 16 ended in mate, and at −25, 10 of 12 (one stalemate, one
   repetition).
 
-**Measuring the levels** (`tools/human_feel.js`):
+**Measuring the levels** (`tools/human_feel.js`, with the book):
 
 * **Matches:** each level played a pilot, then a match against TekoEngine at
   the measured Real-feel Elo nearest the pilot's estimate.
   * Levels −25 to 40: two passes, each a 16-game pilot and 60 games.
   * Level 50: two passes, of 40 and 60 games.
-  * Levels 60 to 90: one pass, an 8-game pilot and 30 or 40 games. Level 80
-    won its first match +25 =4 −1, against too weak an opponent, so it
-    played a second one.
+  * Levels 60 to 90: one pass, an 8- or 16-game pilot and 30 or 40 games.
 * **Below Real 450:** the opponent was the next stronger level already
   measured, so those rows are chained.
 * **Conditions:** the browser build, two engine instances (no shared hash
@@ -512,87 +530,97 @@ Three rules came from looking at the first version's games:
 
 | Level | Opponents | Results | Real-feel Elo [95% CI] |
 |---|---|---|---|
-| 90 | Real 2400 | +11 =10 −9 | 2423 [2299, 2548] |
-| 80 | Real 2050, Real 2200 | +25 =4 −1, +19 =12 −9 | 2328 [2233, 2422] |
-| 70 | Real 1850 | +25 =8 −7 | 2018 [1898, 2139] |
-| 60 | Real 1850 | +9 =7 −14 | 1792 [1665, 1918] |
-| 50 | Real 1400, Real 1600 | +19 =4 −17, +14 =8 −38 | 1437 [1364, 1510] |
-| 40 | Real 1300, Real 1300 | +34 =2 −24, +24 =5 −31 | 1309 [1247, 1371] |
-| 30 | Real 950, Real 1100 | +41 =1 −18, +28 =0 −32 | 1083 [1019, 1147] |
-| 20 | Real 600, Real 850 | +39 =4 −17, +25 =2 −33 | 771 [705, 838] |
-| 10 | Level 20, Real 500 | +10 =0 −50, +18 =6 −36 | 427 [352, 501] |
-| 5 | Level 10, level 10 | +8 =1 −51, +9 =3 −48 | 136 [51, 221] |
-| 0 | Level 5, level 5 | +9 =6 −45, +13 =8 −39 | −62 [−135, 10] |
-| −25 | Level 0, level 0 | +3 =6 −51, +3 =11 −46 | −407 [−502, −312] |
+| 90 | Real 2350 | +20 =5 −5 | 2541 [2397, 2684] |
+| 80 | Real 2350 | +3 =9 −18 | 2159 [2016, 2303] |
+| 70 | Real 2150 | +12 =6 −22 | 2061 [1950, 2172] |
+| 60 | Real 1700 | +13 =4 −13 | 1700 [1576, 1824] |
+| 50 | Real 1600, Real 1550 | +15 =5 −20, +23 =9 −28 | 1535 [1466, 1604] |
+| 40 | Real 1250, Real 1250 | +28 =0 −32, +30 =2 −28 | 1244 [1182, 1306] |
+| 30 | Real 1000, Real 950 | +36 =2 −22, +34 =3 −23 | 1049 [985, 1113] |
+| 20 | Real 700, Real 750 | +30 =2 −28, +32 =4 −24 | 754 [692, 817] |
+| 10 | Level 20, level 20 | +5 =1 −54, +10 =3 −47 | 441 [352, 530] |
+| 5 | Level 10, level 10 | +15 =4 −41, +11 =4 −45 | 250 [179, 322] |
+| 0 | Level 5, level 5 | +9 =3 −48, +9 =6 −45 | −4 [−84, 75] |
+| −25 | Level 0, level 0 | +5 =8 −47, +6 =9 −45 | −289 [−373, −205] |
 
 * **Chained rows:** an interval leaves out the uncertainty of the row it was
   measured against, so the errors add up towards −25.
 * **Noise between passes:** the two passes of one level differed by up to
-  about 100 Elo (level 40: 1358 and 1259), more in the chained rows. One
-  pass is only a rough guide.
-* **Earlier versions:** each of the three rules changed the strength, so
-  every level was measured again after them. The table is for the final
-  version.
+  about 85 Elo against the Real-feel levels (level 20: 712 and 797), and up
+  to about 150 in the chained rows. One pass is only a rough guide. Levels
+  80 and 90 had one 30-game match each, and their order is uncertain.
+* **Earlier versions:** each change was followed by a new measurement. The
+  table is for the final version.
   * The move filter made levels 30 and up about 200 Elo stronger (level
     70: 1803 without it, 2018 with it).
   * Before the mate rules, games that neither side could win ended in
     draws, so the weak levels were closer together. Level −25 drew 14 of
-    30 games against level 0 then, and 17 of 120 now.
+    30 games against level 0 then, and 17 of 120 later.
+  * The book made the weakest levels stronger (level 0: −62 without it, −4
+    with it). The others moved within the noise.
 
 **The chess.com-feel mapping.** A chess.com-feel number C plays at the
 Real-feel Elo C − gap(C), and the page interpolates the level from the
 table above (`HUMAN_LEVELS` in `web/index.html`).
 
-* **The gap** is 650 up to C = 1200, then narrows in a straight line to 250
-  at C = 2400.
-  * The 650 comes from the player's report: the levels felt about 600 or
-    more stronger than their number.
+* **The gap** is 250 up to C = 1200, then narrows in a straight line to 100
+  at C = 2400. It comes from two reports from the same player, rated 800 to
+  1200 on chess.com.
+  * **First report:** the Real-feel levels felt about 600 or more stronger
+    than their number. The first gap was 650 up to 1200, narrowing to 250 at
+    2400.
+  * **Second report:** with that gap, Club (1200) played at Real 550, level
+    14. It felt like a chess.com 800, about 400 too weak.
+  * So Real 550 felt like 800, a gap of about 250. The human-like play
+    loses the way people do, which people punish, so it feels weaker than
+    its Elo measured against engines.
   * The narrowing above 1200 is an assumption, not a measurement.
 * **The presets:**
 
-| Preset | Chess.com feel | Plays at Real feel | Level |
-|---|---|---|---|
-| Beginner | 400 | −250 | −14 |
-| Casual | 800 | 150 | 5 |
-| Club | 1200 | 550 | 14 |
-| Strong | 1600 | 1083 | 30 |
-| Expert | 2000 | 1617 | 55 |
-| Full | – | full strength | – |
+| Preset | Chess.com feel | Plays at Real feel | Level | Book plies |
+|---|---|---|---|---|
+| Beginner | 400 | 150 | 3 | 3 |
+| Casual | 800 | 550 | 13 | 5 |
+| Club | 1200 | 950 | 27 | 6 |
+| Strong | 1600 | 1400 | 45 | 9 |
+| Expert | 2000 | 1850 | 64 | 11 |
+| Full | – | full strength | – | the engine's own book |
 
 **How it errs** (`tools/game_rating.js --human`): 12 self-play games per
-preset, reviewed as the page does. Each figure is per player per game, and
-both sides of each game count. The Real-feel rows come from the games of
-section 8.
+preset, with the book, reviewed as the page does. Each figure is per player
+per game, and both sides of each game count. The Real-feel rows come from
+the games of section 8.
 
 | Strength | Accuracy | Blunders | Mistakes | Misses | Inaccuracies | Players with a blunder |
 |---|---|---|---|---|---|---|
-| Beginner (400, level −14) | 70.0 | 2.6 | 1.8 | 1.0 | 2.2 | 83% |
-| Casual (800, level 5) | 75.8 | 2.2 | 1.5 | 0.5 | 1.7 | 88% |
-| Club (1200, level 14) | 81.0 | 0.8 | 0.8 | 0.2 | 1.7 | 67% |
-| Strong (1600, level 30) | 86.0 | 0.4 | 0.5 | 0.1 | 1.6 | 29% |
-| Expert (2000, level 55) | 90.3 | 0.1 | 0.6 | 0.0 | 1.9 | 8% |
+| Beginner (400, level 3) | 76.7 | 1.4 | 0.6 | 0.1 | 1.3 | 67% |
+| Casual (800, level 13) | 80.0 | 1.1 | 1.0 | 0.3 | 1.6 | 63% |
+| Club (1200, level 27) | 80.7 | 0.9 | 0.6 | 0.4 | 2.1 | 46% |
+| Strong (1600, level 45) | 90.9 | 0.1 | 0.3 | 0.2 | 1.6 | 8% |
+| Expert (2000, level 64) | 93.2 | 0.1 | 0.1 | 0.0 | 0.8 | 8% |
 | Real 400 | 69.6 | 1.5 | 3.0 | 2.6 | 6.8 | 83% |
 | Real 800 | 78.5 | 1.0 | 1.3 | 1.1 | 5.6 | 67% |
 | Real 1200 | 80.9 | 0.7 | 1.0 | 0.8 | 3.8 | 46% |
 | Real 1600 | 89.7 | 0.0 | 0.5 | 0.3 | 2.9 | 4% |
 | Real 2000 | 92.1 | 0.0 | 0.3 | 0.1 | 2.0 | 0% |
 
-* **More blunders, fewer odd moves.** Casual blunders 2.2 times per player
-  per game, against 1.0 for Real 800, and makes 1.7 inaccuracies against
-  5.6. Its errors are hung pieces and missed threats, not strange moves.
-* **The blunders fade with the level:** 0.8 a game at Club, 0.4 at Strong
-  and 0.1 at Expert.
-* **Every game finished** before 200 plies: 55 in mate, 4 by repetition and
-  1 for lack of material.
+* **Fewer odd moves:** at every preset it makes fewer inaccuracies than the
+  Real-feel engine at the same number (Casual 1.6, Real 800 5.6). Its
+  errors are hung pieces and missed threats.
+* **The blunders fade with the level:** 1.4 a game at Beginner, 1.1 at
+  Casual, 0.9 at Club, then 0.1 at Strong and Expert.
+* **Endings:** 50 of the 60 games ended in mate, 8 in draws (stalemate,
+  repetition or too little material), and 2 reached 200 plies.
 
 **Caveats.**
 
 * **Not an official rating.** No published mapping between an engine scale
-  and chess.com ratings was found. The anchor is one player's report, and
-  the gap is a single, easily changed function (`cfGap` in the page).
-* **A simple model of a person.** It has no opening knowledge, clock or
-  mood. Its errors come from looking too briefly, not from misjudging a
-  position.
+  and chess.com ratings was found. The anchor is two reports from one
+  player, and the gap is a single, easily changed function (`cfGap` in the
+  page).
+* **A simple model of a person.** Its opening knowledge is a small
+  hand-made book, and it has no clock or mood. Its errors come from looking
+  too briefly, not from misjudging a position.
 * **The game rating** in the review still comes from section 8's
   engine-scale table. On the Chess.com-feel scale the page adds the same
   gap to it.

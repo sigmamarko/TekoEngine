@@ -11,6 +11,12 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#184b36,#0b2018);--glow:light-dark(#24694b,#163b2b);--panel:light-dark(#1e5c43,#123326);--panel2:light-dark(#286b50,#1a4434);--well:rgba(0,0,0,.16);--ink:#f3f6ee;--muted:light-dark(#cfe0d4,#a2bcac);--line:rgba(255,255,255,.15);--light:#eef0d1;--dark:#6f9a5c;--accent:#ff8a5c;--accent-ink:#2a120a;--gold:#ffd24d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* board colours: squares, last move, selection, coordinates, move dots */
+:root,[data-board=green]{--light:#eef0d1;--dark:#6f9a5c;--last-l:#f3e68a;--last-d:#b5c650;--sel-l:#f7ec6e;--sel-d:#c3d33e;--coord-l:#5b8749;--coord-d:#eef0d1;--dot:rgba(20,48,30,.3)}
+[data-board=brown]{--light:#f0d9b5;--dark:#b58863;--last-l:#f5e88b;--last-d:#d3b85b;--sel-l:#f7ec6e;--sel-d:#dcc34b;--coord-l:#a87d56;--coord-d:#f0d9b5;--dot:rgba(60,30,10,.28)}
+[data-board=blue]{--light:#dee3e6;--dark:#8ca2ad;--last-l:#d5e09a;--last-d:#a5ba77;--sel-l:#e3eb8f;--sel-d:#b2c46a;--coord-l:#6f8591;--coord-d:#dee3e6;--dot:rgba(10,30,50,.26)}
+[data-board=grey]{--light:#e2e5e9;--dark:#8f9aa8;--last-l:#e8e19a;--last-d:#b8b46e;--sel-l:#f0e78a;--sel-d:#c4bd5c;--coord-l:#727d8b;--coord-d:#e2e5e9;--dot:rgba(20,25,35,.26)}
+[data-board=purple]{--light:#ece4f4;--dark:#9b80b5;--last-l:#efe08f;--last-d:#c0a86f;--sel-l:#f3e57f;--sel-d:#c8b05b;--coord-l:#836a9b;--coord-d:#ece4f4;--dot:rgba(40,20,60,.26)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:radial-gradient(1100px 620px at 28% -8%,var(--glow),transparent 72%),var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -68,16 +74,16 @@ main{display:grid;grid-template-columns:minmax(0,620px) 340px;gap:24px;justify-c
 .sq.sel,.sq.hov{transition-duration:.08s}
 .sq>.pc{grid-area:1/1}
 .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
-.sq.l.last{background:#f3e68a}.sq.d.last{background:#b5c650}
-.sq.l.sel{background:#f7ec6e}.sq.d.sel{background:#c3d33e}
+.sq.l.last{background:var(--last-l)}.sq.d.last{background:var(--last-d)}
+.sq.l.sel{background:var(--sel-l)}.sq.d.sel{background:var(--sel-d)}
 .sq.check::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(235,52,52,.95) 0,rgba(235,52,52,.5) 42%,rgba(235,52,52,0) 72%);animation:checkpulse .7s ease-out}
 .sq.l.pre{background:#f18d82}.sq.d.pre{background:#b26247}
 .sq.mk{box-shadow:inset 0 0 0 100vmax var(--mk)}
 .sq.hov{box-shadow:inset 0 0 0 max(3px,.5vmin) rgba(255,255,255,.8)}
 .sq.mk.hov{box-shadow:inset 0 0 0 max(3px,.5vmin) rgba(255,255,255,.8),inset 0 0 0 100vmax var(--mk)}
 @media(hover:hover){.sq.tgt:hover,.sq.cap:hover{box-shadow:inset 0 0 0 max(3px,.5vmin) rgba(255,255,255,.8)}}
-.sq.tgt::after{content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,48,30,.3);z-index:3;pointer-events:none}
-.sq.cap::after{content:'';position:absolute;inset:3%;border-radius:50%;border:max(4px,.7vmin) solid rgba(20,48,30,.3);z-index:3;pointer-events:none}
+.sq.tgt::after{content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:var(--dot);z-index:3;pointer-events:none}
+.sq.cap::after{content:'';position:absolute;inset:3%;border-radius:50%;border:max(4px,.7vmin) solid var(--dot);z-index:3;pointer-events:none}
 .sq.mine{cursor:grab}
 body.dragging,body.dragging *{cursor:grabbing!important}
 .pc{position:relative;z-index:1;width:90%;height:90%;display:block;pointer-events:none;transition:transform .2s cubic-bezier(.25,.8,.3,1)}
@@ -89,11 +95,17 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .f{fill:var(--fill);stroke:var(--edge);stroke-width:3.2;stroke-linejoin:round}
 .dl{fill:none;stroke:var(--detail);stroke-width:3;stroke-linecap:round}
 .dd{fill:var(--detail)}
-.pc.w{--fill:url(#gw);--edge:#1f1f1c;--detail:#1f1f1c}
-.pc.b{--fill:url(#gb);--edge:#0d0c0b;--detail:#ece6d6}
+/* piece styles: the same shapes, filled per style (the nearest data-pieces wins) */
+:root{--wfill:url(#gw);--wedge:#1f1f1c;--wdetail:#1f1f1c;--bfill:url(#gb);--bedge:#0d0c0b;--bdetail:#ece6d6}
+[data-pieces=flat]{--wfill:#fbf8f1;--wedge:#2b2a27;--wdetail:#2b2a27;--bfill:#3a3632;--bedge:#121110;--bdetail:#ebe4d2}
+[data-pieces=wood]{--wfill:url(#ww);--wedge:#5b3a1a;--wdetail:#5b3a1a;--bfill:url(#wb);--bedge:#1d0e05;--bdetail:#f3dfbb}
+[data-pieces=glass]{--wfill:url(#iw);--wedge:#3d5a75;--wdetail:#3d5a75;--bfill:url(#ib);--bedge:#0b131b;--bdetail:#d6e6f5}
+[data-pieces=classic]{--wfill:url(#gw);--wedge:#1f1f1c;--wdetail:#1f1f1c;--bfill:url(#gb);--bedge:#0d0c0b;--bdetail:#ece6d6}
+.pc.w{--fill:var(--wfill);--edge:var(--wedge);--detail:var(--wdetail)}
+.pc.b{--fill:var(--bfill);--edge:var(--bedge);--detail:var(--bdetail)}
 .rk,.fl{position:absolute;font:700 clamp(9px,1.5vw,12px)/1 Inter,sans-serif;z-index:2;pointer-events:none}
 .rk{top:5%;left:6%}.fl{bottom:5%;right:7%}
-.sq.l .rk,.sq.l .fl{color:#5b8749}.sq.d .rk,.sq.d .fl{color:#eef0d1}
+.sq.l .rk,.sq.l .fl{color:var(--coord-l)}.sq.d .rk,.sq.d .fl{color:var(--coord-d)}
 .arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
 .ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;will-change:transform;display:grid;place-items:center}
 .ghost .pc{width:90%;height:90%;transition:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
@@ -250,6 +262,37 @@ aside{display:grid;gap:14px}
 .toggle b{display:block;font-weight:600}
 .toggle small{display:block;color:var(--muted);font-size:14px;line-height:1.4}
 .wide{width:100%;margin-top:16px}
+.foldhead{margin:0}
+.fold{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--muted);font:700 15px/1.2 Inter,sans-serif;cursor:pointer}
+.fold:hover:not(:disabled){border-color:transparent;color:var(--ink)}
+.fold:active:not(:disabled){transform:none}
+.fold .chev{width:18px;height:18px;transition:transform .25s ease}
+.fold[aria-expanded=false] .chev{transform:rotate(-90deg)}
+.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pstyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.swatches button,.pstyles button{min-height:0;padding:7px 2px 6px;display:grid;justify-items:center;gap:4px;font-size:12px;font-weight:600;line-height:1.1}
+.swatches i{display:block;width:30px;height:30px;border-radius:7px;background:conic-gradient(var(--light) 90deg,var(--dark) 90deg 180deg,var(--light) 180deg 270deg,var(--dark) 270deg);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.pstyles .pp{display:flex;align-items:center;justify-content:center;height:30px;padding:0 4px;border-radius:7px;background:var(--dark)}
+.pstyles .pc{width:24px;height:24px;margin:0 -2px}
+.swatches button[aria-checked=true],.pstyles button[aria-checked=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg.three button{min-height:38px;font-size:14px}
+@media(max-width:699px){
+  .top{padding:10px 12px 8px;gap:10px}
+  .brand{gap:9px}
+  .brand .mark{width:34px;height:34px}
+  h1{font-size:25px}
+  .top p{display:none}
+  main{padding:0 10px 24px;gap:12px}
+  aside{gap:10px}
+  .card{padding:14px}
+  .status{font-size:21px}
+  .moves{display:flex;align-items:center;gap:2px;max-height:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+  .moves::-webkit-scrollbar{display:none}
+  .moves .n{flex:none;padding:0 0 0 8px;text-align:left}
+  .moves .mv{flex:none;padding:0 8px;white-space:nowrap}
+  .moves:empty::before{grid-column:auto}
+}
 
 .about{max-width:1240px;margin:0 auto;padding:12px 16px 24px}
 .about h2{font:800 clamp(22px,3vw,28px)/1.1 Archivo,sans-serif;font-stretch:112%;margin:0 0 12px}
@@ -272,6 +315,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
  <defs>
   <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2d9c2"/></linearGradient>
   <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d4844"/><stop offset="1" stop-color="#1b1917"/></linearGradient>
+  <linearGradient id="ww" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf3e1"/><stop offset="1" stop-color="#e0b97f"/></linearGradient>
+  <linearGradient id="wb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5532"/><stop offset="1" stop-color="#3a1f10"/></linearGradient>
+  <linearGradient id="iw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e6f1f9"/><stop offset="1" stop-color="#bcd5e8"/></linearGradient>
+  <linearGradient id="ib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b8297"/><stop offset=".5" stop-color="#34475a"/><stop offset="1" stop-color="#16202b"/></linearGradient>
   <symbol id="mark" viewBox="0 0 48 48"><path d="M24 3.5 41.5 9.5V22c0 11-7.6 18.6-17.5 22.5C14.1 40.6 6.5 33 6.5 22V9.5Z" fill="#ff8a5c"/><path d="M24 3.5 41.5 9.5V22c0 11-7.6 18.6-17.5 22.5Z" fill="#000" opacity=".1"/><path d="M15 14h4v3h3v-3h4v3h3v-3h4v6l-3 3v7l3 3v3H15v-3l3-3v-7l-3-3z" fill="#2a120a"/></symbol>
   <path id="base" class="f" d="M26 81 h48 q8 0 8 8 v4 H18 v-4 q0 -8 8 -8 z"/>
   <symbol id="p-P" viewBox="0 0 100 100"><path class="f" d="M41 50 h18 q2 18 13 31 H28 q11 -13 13 -31 z"/><path class="f" d="M35 44 h30 l-3 7 H38 z"/><circle class="f" cx="50" cy="29" r="13"/><use href="#base"/></symbol>
@@ -356,8 +403,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       <div id="grBody"></div>
     </section>
 
-    <section class="card">
-      <h2>Settings</h2>
+    <section class="card" id="setCard">
+      <h2 class="foldhead"><button class="fold" id="setFold" aria-expanded="true" aria-controls="setBody"><span>Settings</span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+      <div id="setBody">
       <span class="label" id="colorLabel">You play</span>
       <div class="seg" role="group" aria-labelledby="colorLabel">
         <button id="asWhite" aria-pressed="true"><svg class="pc w" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>White</button>
@@ -376,7 +424,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         <input type="checkbox" id="liveRate">
         <span><b>Rate moves as you play</b><small>Rates every move during the game, yours and TekoEngine's, the way the review does: a symbol on the piece and in the move list, and a coach's note on what it was and why.</small></span>
       </label>
+      <span class="label" id="boardLabel">Board</span>
+      <div class="swatches" id="boards" role="radiogroup" aria-labelledby="boardLabel"></div>
+      <span class="label" id="piecesLabel">Pieces</span>
+      <div class="pstyles" id="pieceStyles" role="radiogroup" aria-labelledby="piecesLabel"></div>
+      <span class="label" id="pageLabel">Page</span>
+      <div class="seg three" id="pageThemes" role="group" aria-labelledby="pageLabel"><button data-page="auto" aria-pressed="true">Auto</button><button data-page="light" aria-pressed="false">Light</button><button data-page="dark" aria-pressed="false">Dark</button></div>
       <button class="primary wide" id="newGame">New game</button>
+      </div>
     </section>
   </aside>
 </main>
@@ -404,6 +459,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 
 <script src="openings.js"></script>
 <script src="review-core.js"></script>
+<script src="human-book.js"></script>
 <script>
 {
   const KEY = 'teko-play-v1';
@@ -425,15 +481,15 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       { id: 'club', name: 'Club', elo: 1200 }, { id: 'strong', name: 'Strong', elo: 1600 },
       { id: 'expert', name: 'Expert', elo: 2000 }, { id: 'full', name: 'Full', elo: 0 }] },
   };
-  // Chess.com feel: how far below its Real-feel number a rating plays (650 up
-  // to 1200, narrowing to 250 at 2400; docs/RESULTS.md, section 9), and the
-  // human-like level (0-100) whose measured Real-feel strength matches.
-  const cfGap = (c) => (c <= 1200 ? 650 : c >= 2400 ? 250 : 650 - ((c - 1200) * 400) / 1200);
+  // Chess.com feel: how far below its Real-feel number a rating plays (250 up
+  // to 1200, narrowing to 100 at 2400; docs/RESULTS.md, section 9), and the
+  // human-like level whose measured Real-feel strength matches.
+  const cfGap = (c) => (c <= 1200 ? 250 : c >= 2400 ? 100 : 250 - ((c - 1200) * 150) / 1200);
   const cfToReal = (c) => c - cfGap(c);
-  const realToCf = (r) => (r <= 550 ? r + 650 : r >= 2150 ? r + 250 : ((r + 1050) * 3) / 4);
+  const realToCf = (r) => (r <= 950 ? r + 250 : r >= 2300 ? r + 100 : ((r + 400) * 8) / 9);
   // [level, measured Real-feel Elo], rising (docs/RESULTS.md, section 9)
-  const HUMAN_LEVELS = [[-25, -407], [0, -62], [5, 136], [10, 427], [20, 771], [30, 1083], [40, 1309],
-    [50, 1437], [60, 1792], [70, 2018], [80, 2328], [90, 2423]];
+  const HUMAN_LEVELS = [[-25, -289], [0, -4], [5, 250], [10, 441], [20, 754], [30, 1049], [40, 1244],
+    [50, 1535], [60, 1700], [70, 2061], [80, 2159], [90, 2541]];
   function humanLevel(c) {
     const t = cfToReal(c), L = HUMAN_LEVELS;
     if (t <= L[0][1]) return L[0][0];
@@ -486,6 +542,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const motionOff = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const phone = window.matchMedia('(max-width: 699px)');  // the one-column layout: a move strip, folded settings
+  // Looks: board colours and piece styles (CSS: [data-board], [data-pieces])
+  const BOARDS = [['green', 'Green'], ['brown', 'Brown'], ['blue', 'Blue'], ['grey', 'Grey'], ['purple', 'Purple']];
+  const PIECE_STYLES = [['classic', 'Classic'], ['flat', 'Flat'], ['wood', 'Wood'], ['glass', 'Glass']];
   const boardEl = $('board');
 
   const S = {
@@ -495,6 +555,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     review: null,  // the game review: {key, nodes, plies, done}, see "game review" below
     alt: null, pos: null, retry: null,  // exploring and retrying on the board of a finished game
     liveRate: false,                     // rate moves during the game
+    board: 'green', pieces: 'classic', page: 'auto',  // looks
+    setOpen: null,                       // the settings card unfolded (null: open on wide screens)
   };
 
   // ---- saved game and settings (same key and fields as earlier versions) ----
@@ -513,6 +575,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       if (typeof d.defensive === 'boolean') S.defensive = d.defensive;
       if (typeof d.liveRate === 'boolean') S.liveRate = d.liveRate;
       if (typeof d.sound === 'boolean') S.sound = d.sound;
+      if (BOARDS.some(([id]) => id === d.board)) S.board = d.board;
+      if (PIECE_STYLES.some(([id]) => id === d.pieces)) S.pieces = d.pieces;
+      if (['auto', 'light', 'dark'].includes(d.page)) S.page = d.page;
+      if (typeof d.setOpen === 'boolean') S.setOpen = d.setOpen;
       if (d.resigned === 'w' || d.resigned === 'b') S.resigned = d.resigned;
       S.flipped = typeof d.flipped === 'boolean' ? d.flipped : S.color === 'b';
     }
@@ -520,9 +586,19 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const save = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, scale: S.scale, cf: S.cf, elo: S.elo, defensive: S.defensive, liveRate: S.liveRate,
-                                                 flipped: S.flipped, sound: S.sound, resigned: S.resigned }));
+                                                 flipped: S.flipped, sound: S.sound, resigned: S.resigned,
+                                                 board: S.board, pieces: S.pieces, page: S.page, setOpen: S.setOpen }));
     } catch (e) {}
   };
+  // The board colours, piece style and page theme, on the page's root element.
+  function applyLooks() {
+    const root = document.documentElement;
+    root.dataset.board = S.board;
+    root.dataset.pieces = S.pieces;
+    if (S.page === 'auto') delete root.dataset.theme;
+    else root.dataset.theme = S.page;
+  }
+  applyLooks();
 
   // ---- engine worker ----
   let seq = 0;
@@ -1254,19 +1330,25 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         if (g && anim) m.b.firstChild.firstChild.animate(POP, { duration: 360, easing: POP_EASE });
       }
     }
-    const smooth = anim ? 'smooth' : 'auto';
-    if (!reviewing()) {
-      if (list.scrollHeight - list.scrollTop - list.clientHeight > 2) list.scrollTo({ top: list.scrollHeight, behavior: smooth });
-    } else {
-      const cur = moveEls[n - 1] && moveEls[n - 1].b;
-      if (cur && (cur.offsetTop < list.scrollTop || cur.offsetTop + cur.offsetHeight > list.scrollTop + list.clientHeight)) {
-        list.scrollTo({ top: cur.offsetTop - list.clientHeight / 2, behavior: smooth });
+    const smooth = anim ? 'smooth' : 'auto', cur = reviewing() && moveEls[n - 1] ? moveEls[n - 1].b : null;
+    if (phone.matches) {  // a strip: keep the newest move, or the one shown, in view
+      if (!reviewing()) {
+        if (list.scrollWidth - list.scrollLeft - list.clientWidth > 2) list.scrollTo({ left: list.scrollWidth, behavior: smooth });
+      } else if (cur && (cur.offsetLeft < list.scrollLeft || cur.offsetLeft + cur.offsetWidth > list.scrollLeft + list.clientWidth)) {
+        list.scrollTo({ left: cur.offsetLeft - (list.clientWidth - cur.offsetWidth) / 2, behavior: smooth });
       }
+    } else if (!reviewing()) {
+      if (list.scrollHeight - list.scrollTop - list.clientHeight > 2) list.scrollTo({ top: list.scrollHeight, behavior: smooth });
+    } else if (cur && (cur.offsetTop < list.scrollTop || cur.offsetTop + cur.offsetHeight > list.scrollTop + list.clientHeight)) {
+      list.scrollTo({ top: cur.offsetTop - list.clientHeight / 2, behavior: smooth });
     }
     movesBuilt = true;
   }
 
   function renderControls() {
+    for (const b of $('boards').children) b.setAttribute('aria-checked', b.dataset.boardOpt === S.board);
+    for (const b of $('pieceStyles').children) b.setAttribute('aria-checked', b.dataset.piecesOpt === S.pieces);
+    for (const b of $('pageThemes').children) b.setAttribute('aria-pressed', b.dataset.page === S.page);
     $('asWhite').setAttribute('aria-pressed', S.color === 'w');
     $('asBlack').setAttribute('aria-pressed', S.color === 'b');
     const sc = scaleOf(), v = strengthVal(), lv = $('levels');
@@ -1364,9 +1446,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const engineColor = turnAfter(S.moves.length);
     let r = null;
     try {
-      r = await call('think', { moves: before, movetime: FULL_MS, depth: 0, defensive: S.defensive, elo: lim.elo, human: lim.human });
-      // A limited engine answers almost at once; it takes a moment, as a player would.
-      const wait = limited ? 500 + Math.random() * 500 - (performance.now() - S.thinkStart) : 0;
+      // At the human-like strengths it opens the way people do: from its human book
+      const book = lim.human > -100 && window.TekoHumanBook ? TekoHumanBook.pick(S.moves, lim.human) : null;
+      const mv = book && legal().find((m) => m.uci === book);
+      if (mv) r = { ok: true, best: book, san: mv.san, book: true, depth: 0, nodes: 0, score: 0, mate: 0, pv: [mv.san], pvUci: [book] };
+      else r = await call('think', { moves: before, movetime: FULL_MS, depth: 0, defensive: S.defensive, elo: lim.elo, human: lim.human });
+      // A limited engine answers almost at once; it takes a moment, as a player
+      // would, a little less for a known opening move.
+      const wait = limited ? (r && r.book ? 300 : 500) + Math.random() * 500 - (performance.now() - S.thinkStart) : 0;
       if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     } catch (e) { r = null; }
     if (S.moves.join(' ') !== before || turnAfter(S.moves.length) === S.color) return 'again';
@@ -2104,6 +2191,43 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   placeReview();
 
   // ---- controls ----
+  $('boards').innerHTML = BOARDS.map(([id, name]) => `<button role="radio" data-board-opt="${id}" aria-label="${name} board">` +
+    `<i data-board="${id}"></i><span>${name}</span></button>`).join('');
+  $('pieceStyles').innerHTML = PIECE_STYLES.map(([id, name]) => `<button role="radio" data-pieces-opt="${id}" aria-label="${name} pieces">` +
+    `<span class="pp" data-pieces="${id}">${pieceSvg('N')}${pieceSvg('n')}</span><span>${name}</span></button>`).join('');
+  const pickLook = (field, attr) => (e) => {
+    const b = e.target.closest(`[${attr}]`);
+    if (!b) return;
+    S[field] = b.getAttribute(attr);
+    save();
+    applyLooks();
+    renderControls();
+  };
+  $('boards').addEventListener('click', pickLook('board', 'data-board-opt'));
+  $('pieceStyles').addEventListener('click', pickLook('pieces', 'data-pieces-opt'));
+  $('pageThemes').addEventListener('click', pickLook('page', 'data-page'));
+  // The settings fold behind their heading: open on wide screens and folded
+  // on phones, unless you chose otherwise.
+  function setFold(open, animate) {
+    const body = $('setBody');
+    $('setFold').setAttribute('aria-expanded', open);
+    if (body.folding) { body.folding.cancel(); body.folding = null; }
+    if (!animate || motionOff.matches) { body.hidden = !open; return; }
+    body.hidden = false;
+    body.style.overflow = 'hidden';
+    const h = body.scrollHeight;
+    const a = body.animate(open ? [{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }] : [{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
+                           { duration: open ? 280 : 220, easing: open ? 'cubic-bezier(.3,.7,.3,1)' : 'ease-in' });
+    body.folding = a;
+    a.onfinish = () => { body.folding = null; body.style.overflow = ''; if (!open) body.hidden = true; };
+  }
+  setFold(S.setOpen === null ? !phone.matches : S.setOpen, false);
+  $('setFold').addEventListener('click', () => {
+    const open = $('setFold').getAttribute('aria-expanded') !== 'true';
+    S.setOpen = open;
+    save();
+    setFold(open, true);
+  });
   const setStrength = (v) => {
     if (v === strengthVal()) return;
     if (S.scale === 'cf') S.cf = v;

@@ -34,6 +34,6 @@ em++ -std=c++20 -O3 -DNDEBUG -DTEKO_SINGLE_THREAD -Wno-deprecated-enum-enum-conv
   -sEXPORTED_FUNCTIONS="['_teko_init','_teko_new_game','_teko_state','_teko_think','_teko_analyse']" \
   -sEXPORTED_RUNTIME_METHODS="['cwrap']"
 
-cp "$ROOT/web/index.html" "$ROOT/web/engine-worker.js" "$ROOT/web/review-core.js" "$ROOT/web/openings.js" "$OUT/"
+cp "$ROOT/web/index.html" "$ROOT/web/engine-worker.js" "$ROOT/web/review-core.js" "$ROOT/web/openings.js" "$ROOT/web/human-book.js" "$OUT/"
 rm -rf "$GEN"
 ls -l "$OUT"

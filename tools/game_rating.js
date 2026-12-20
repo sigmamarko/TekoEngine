@@ -106,6 +106,7 @@ async function play() {
   const newGame = M.cwrap('teko_new_game', null, []);
   const state = (m) => JSON.parse(M.cwrap('teko_state', 'string', ['string'])(m));
   const think = (m, side) => JSON.parse(M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number', 'number', 'number'])(m, 3000, 0, 1, side.elo || 0, side.human === undefined ? -100 : side.human));
+  const BOOK = require(path.join(process.env.TEKO_DIST || path.join(WEB, 'dist'), 'human-book.js'));  // the human levels' openings
   const analyse = (m) => JSON.parse(M.cwrap('teko_analyse', 'string', ['string', 'number', 'number'])(m, R.REVIEW.nodes, R.REVIEW.lines));
 
   for (const side of sides) {
@@ -116,7 +117,8 @@ async function play() {
       const moves = [];
       let st = state('');
       while (st.status === 'playing' && moves.length < maxPlies) {
-        moves.push(think(moves.join(' '), side).best);
+        const book = side.human !== undefined ? BOOK.pick(moves, side.human) : null;
+        moves.push(book || think(moves.join(' '), side).best);
         st = state(moves.join(' '));
       }
       newGame();

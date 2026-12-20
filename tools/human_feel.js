@@ -1,5 +1,6 @@
 // Measures the strength of the human-like move choice (teko_think's `human`
-// level, 0-100) on the page's Real-feel scale: each level plays TekoEngine at
+// level, 0-100), with its opening book (web/human-book.js) as on the page, on
+// the page's Real-feel scale: each level plays TekoEngine at
 // a measured UCI_Elo (docs/RESULTS.md, section 7), or, below that scale's
 // floor, the next stronger human level already measured. Two engine
 // instances play, one per side, so they share no hash table. Games start from
@@ -15,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 
 const WEB = path.join(__dirname, '..', 'web');
+const BOOK = require(path.join(process.env.TEKO_DIST || path.join(WEB, 'dist'), 'human-book.js'));
 const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const REAL_MIN = 400, REAL_MAX = 3000;
 
@@ -41,7 +43,8 @@ function game(A, B, aWhite, sideA, sideB) {
   while (st.status === 'playing' && moves.length < 200) {
     const aToMove = (moves.length % 2 === 0) === aWhite;
     const [eng, side] = aToMove ? [A, sideA] : [B, sideB];
-    moves.push(eng.think(moves.join(' '), side.elo || 0, side.human === undefined ? -100 : side.human).best);
+    const book = side.human !== undefined ? BOOK.pick(moves, side.human) : null;  // a human level opens from its book
+    moves.push(book || eng.think(moves.join(' '), side.elo || 0, side.human === undefined ? -100 : side.human).best);
     st = A.state(moves.join(' '));
   }
   let whiteScore;
