@@ -56,15 +56,18 @@ the link can open it.
   the game for any chess program.
 * **Game review:** when a game ends, **Review game** has TekoEngine go back
   over every move. It takes about 0.2 seconds a position.
-  * **Ratings:** every move gets one of these ratings.
+  * **Ratings:** every move gets one of these ratings, each with its own
+    symbol in a coloured circle. The symbol shows on the corner of the moved
+    piece's square, next to the move in the move list and in the
+    explanation.
     * **Brilliant (!!):** a sound sacrifice.
     * **Great (!):** the only good move.
-    * **Best**, **Excellent** and **Good**.
-    * **Book:** known opening theory.
+    * **Best (★)**, **Excellent (thumbs-up)** and **Good (✓)**.
+    * **Book (an open book):** known opening theory.
     * **Inaccuracy (?!)**, **Mistake (?)** and **Blunder (??)**.
     * **Miss (✗):** the opponent's error left a chance, and the move let it
       go.
-    * **Only move:** there was no choice.
+    * **Only move (→):** there was no choice.
   * **Accuracy and game rating:** each side gets an accuracy figure, and the
     rating that accuracy goes with. The ratings were measured on TekoEngine
     games of known strength ([docs/RESULTS.md](docs/RESULTS.md), section 8).
@@ -120,18 +123,33 @@ the link can open it.
   * **Defensive mode** turns the defensive layer on or off. Off gives the
     neutral engine.
   * **Rate moves as you play** rates every move during the game, yours and
-    TekoEngine's, with the review's rules. A badge appears on the board, a
-    mark in the move list, and a line on what the move was ("12… Nxe5?? is a
-    blunder. Best was d5."). Each new position is analysed as it arrives;
-    your move is checked before the engine starts thinking.
+    TekoEngine's, with the review's rules.
+    * **Symbols:** each move's symbol pops in on the corner of the moved
+      piece's square once it lands, and next to the move in the move list.
+    * **Coach:** a speech bubble notes your last move: its rating, why, and
+      the better move ("3… Nf6 is a blunder. It allows mate in 1: Qxf7#.
+      Best was g6."). While your move is being rated, the coach is
+      "typing". TekoEngine's reply gets a note too when it stands out ("Look
+      for a way to punish it").
+    * **Sounds:** a chime for a brilliant or great move, a low tone for a
+      blunder.
+    * Each new position is analysed as it arrives. Your move is checked
+      before the engine starts thinking.
 * **After a game:** move any piece to explore from any position of a
   finished game, with or without a review. The engine's three best lines and
   its evaluation follow your line, and **Back to the game** returns.
 * **Animation:**
-  * Pieces slide for a time that depends on the distance, and a captured
-    piece fades as the capturing piece lands.
-  * The last move, a check and new rating badges and arrows animate in.
-  * **Flip** glides every piece to its new square.
+  * Pieces float to their square in 0.25 to 0.45 seconds, longer moves
+    taking a little longer, and a captured piece fades as the capturing piece
+    lands.
+  * The board is updated in place, so nothing redraws it mid-move: a piece
+    never jumps, even when a rating or the engine's reply arrives during its
+    slide.
+  * Highlights (last move, selection, check) fade in and out. Rating symbols
+    pop in once the piece has landed and shrink away when the next move is
+    made. Arrows fade in and out, new moves fade into the move list, and the
+    list scrolls smoothly.
+  * **Flip** glides every piece, and the rating symbol, to its new square.
   * A win ends in confetti. A retried move makes the board glow when right
     and shake when wrong.
   * All of this follows the system's reduced-motion setting.

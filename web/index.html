@@ -61,15 +61,16 @@ main{display:grid;grid-template-columns:minmax(0,620px) 340px;gap:24px;justify-c
 .evalbar{position:relative;border-radius:5px;overflow:hidden;background:#24211f;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
 #evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f1e6;transition:height .65s cubic-bezier(.2,.8,.2,1)}
 .flipped #evalfill{top:0;bottom:auto}
-.boardwrap{position:relative;border-radius:4px;box-shadow:0 0 0 2px rgba(0,0,0,.4);transition:box-shadow .2s}
+.boardwrap{position:relative;border-radius:4px;box-shadow:0 0 0 2px rgba(0,0,0,.4);transition:box-shadow .2s;container-type:inline-size}
 .review .boardwrap{box-shadow:0 0 0 3px var(--gold)}
 .board{display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));aspect-ratio:1/1;border-radius:4px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-.sq{position:relative;display:grid;place-items:center}
+.sq{position:relative;display:grid;place-items:center;transition:background-color .3s ease,box-shadow .15s ease}
+.sq.sel,.sq.hov{transition-duration:.08s}
 .sq>.pc{grid-area:1/1}
 .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
 .sq.l.last{background:#f3e68a}.sq.d.last{background:#b5c650}
 .sq.l.sel{background:#f7ec6e}.sq.d.sel{background:#c3d33e}
-.sq.check::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(235,52,52,.95) 0,rgba(235,52,52,.5) 42%,rgba(235,52,52,0) 72%)}
+.sq.check::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(235,52,52,.95) 0,rgba(235,52,52,.5) 42%,rgba(235,52,52,0) 72%);animation:checkpulse .7s ease-out}
 .sq.l.pre{background:#f18d82}.sq.d.pre{background:#b26247}
 .sq.mk{box-shadow:inset 0 0 0 100vmax var(--mk)}
 .sq.hov{box-shadow:inset 0 0 0 max(3px,.5vmin) rgba(255,255,255,.8)}
@@ -81,9 +82,9 @@ main{display:grid;grid-template-columns:minmax(0,620px) 340px;gap:24px;justify-c
 body.dragging,body.dragging *{cursor:grabbing!important}
 .pc{position:relative;z-index:1;width:90%;height:90%;display:block;pointer-events:none;transition:transform .2s cubic-bezier(.25,.8,.3,1)}
 .board .pc{filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.28))}
-.pc.moving{z-index:6}
+.pc.moving{z-index:6;will-change:transform}
 .pc.lift{opacity:0}
-.pc.gone{z-index:0;animation:gone .22s ease-out forwards}
+.pc.gone{z-index:0;animation:gone .3s ease-out forwards}
 @keyframes gone{to{opacity:0;transform:scale(.7)}}
 .f{fill:var(--fill);stroke:var(--edge);stroke-width:3.2;stroke-linejoin:round}
 .dl{fill:none;stroke:var(--detail);stroke-width:3;stroke-linecap:round}
@@ -147,9 +148,19 @@ aside{display:grid;gap:14px}
 /* game review: one colour per rating */
 .q-best{--q:#7fd36b}.q-excellent{--q:#5ec28f}.q-good{--q:#a6cf9c}.q-book{--q:#d8b88a}.q-forced{--q:#9fbdd2}
 .q-inaccuracy{--q:#f4cf4f}.q-mistake{--q:#f79a4c}.q-blunder{--q:#f25d54}
-.mv .nag{font-style:normal;font-weight:800;color:var(--q);margin-left:1px}
-.mv.cur .nag{color:inherit}
-.sq .badge{position:absolute;top:3%;right:3%;z-index:3;width:36%;height:36%;max-width:28px;max-height:28px;border-radius:50%;background:var(--q);color:#1d1608;display:grid;place-items:center;font:800 clamp(9px,1.5vw,13px)/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.45);pointer-events:none}
+.ri{--s:18px;display:inline-grid;place-items:center;flex:none;width:var(--s);height:var(--s);border-radius:50%;background:var(--q);color:#1d1608;font:800 calc(var(--s)*.56)/1 Inter,sans-serif;letter-spacing:-.06em;box-shadow:0 1px 2px rgba(0,0,0,.35);vertical-align:middle}
+.ri::before{content:attr(data-g)}
+.ri:not([data-g])::before{content:none}
+.ri svg{width:68%;height:68%;fill:currentColor}
+.ri .s{fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.ri .sp{fill:none;stroke:var(--q);stroke-width:1.5}
+.mv{display:flex;align-items:center}
+.mv .ris{display:none}
+.moves.rated .mv .ris{display:grid;flex:none;width:17px;height:17px;margin-right:6px}
+.mv .ris .ri{--s:17px}
+.badges{position:absolute;inset:0;pointer-events:none;z-index:9}
+.badges .ri{position:absolute;--s:clamp(16px,4.6cqw,30px);translate:-50% -50%;box-shadow:0 2px 6px rgba(0,0,0,.45);transition:left .46s cubic-bezier(.3,.7,.2,1),top .46s cubic-bezier(.3,.7,.2,1)}
+.status .ri{--s:26px;margin:-4px 9px 0 0}
 .grnote{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
 .grprog{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin:2px 0 10px}
 .grprog i{display:block;height:100%;background:var(--accent);transform-origin:left;transition:transform .2s}
@@ -166,13 +177,12 @@ aside{display:grid;gap:14px}
 .grcounts{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 16px;margin:12px 0 0;font-size:14px}
 .grcounts .h{color:var(--muted);font-size:13px;text-align:right}
 .grcounts .k{display:flex;align-items:center;gap:7px;min-width:0}
-.grcounts .k i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--q)}
-.grcounts .k em{font-style:normal;font-weight:800;color:var(--q)}
+.grcounts .k .ri{--s:18px}
 .grcounts .v{text-align:right;font-variant-numeric:tabular-nums}
 .grh{font:700 14px/1.2 Inter,sans-serif;color:var(--muted);margin:14px 0 6px}
 .grmoments{display:flex;flex-wrap:wrap;gap:6px}
-.grmoments button{min-height:34px;font-size:14px;padding:0 10px}
-.grmoments i{font-style:normal;font-weight:800;color:var(--q);margin-left:1px}
+.grmoments button{min-height:34px;font-size:14px;padding:0 10px;display:inline-flex;align-items:center;gap:6px}
+.grmoments .ri{--s:18px}
 .q-brilliant{--q:#2fd0b5}.q-great{--q:#63a4f4}.q-miss{--q:#ff8070}
 #pv{white-space:pre-line}
 .altacts{justify-content:flex-start;margin-top:10px}
@@ -191,18 +201,26 @@ aside{display:grid;gap:14px}
 .pill{display:inline-block;min-width:3.4em;text-align:center;padding:1px 8px;border-radius:999px;background:var(--q);color:#1d1608;font-weight:700;font-size:13px}
 .pill.none{background:transparent;color:var(--muted);font-weight:400}
 .grretry{margin-top:12px}
-/* animations: fresh highlights, rating badges, arrows, cards, celebrations */
-.sq.l.last.fresh{animation:lastl .35s ease-out}.sq.d.last.fresh{animation:lastd .35s ease-out}
-@keyframes lastl{from{background:var(--light)}}@keyframes lastd{from{background:var(--dark)}}
-.sq.check.fresh::before{animation:checkpulse .7s ease-out}
+/* animations: the check glow, cards, the coach, celebrations (the rest is in the script) */
 @keyframes checkpulse{0%{opacity:0;transform:scale(.5)}55%{opacity:1;transform:scale(1.12)}100%{transform:scale(1)}}
-.sq .badge.pop{animation:badgepop .42s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes badgepop{0%{transform:scale(0) rotate(-25deg);opacity:0}100%{transform:none;opacity:1}}
-#arrows g.fresh{animation:arrowin .25s ease-out}
-@keyframes arrowin{from{opacity:0}}
 .card,.elines:not([hidden]),.altacts:not([hidden]){animation:cardin .32s ease-out both}
 @keyframes cardin{from{opacity:0;transform:translateY(6px)}}
-.mv .nag.pop{display:inline-block;animation:badgepop .35s cubic-bezier(.3,1.6,.5,1) both}
+.coach{display:flex;align-items:flex-start;gap:11px;margin-top:12px}
+.coach-ava{flex:none;width:38px;height:38px;border-radius:12px;background:#2a1a10;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.coach-ava svg{width:30px;height:30px}
+.bubble{position:relative;flex:1;background:#f4f1e6;color:#1d2a22;border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.bubble::before{content:'';position:absolute;left:-7px;top:13px;border:7px solid transparent;border-left:0;border-right-color:#f4f1e6}
+.bubin{padding:10px 12px;overflow:hidden;border-radius:inherit;font-size:15px;line-height:1.45}
+.bubin .row{display:flex;gap:9px;align-items:flex-start}
+.bubin .row+.row{margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.1)}
+.bubin .ri{--s:24px;margin-top:-1px}
+.bubin p{margin:0;min-width:0;overflow-wrap:anywhere}
+.bubin b{font-weight:700}
+.typing{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 4px;animation:fadein .2s ease .15s both}
+.typing i{width:7px;height:7px;border-radius:50%;background:#6f8a78;animation:typing 1s infinite ease-in-out}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes typing{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+@keyframes fadein{from{opacity:0}}
 .confetti{position:absolute;left:50%;top:42%;width:8px;height:13px;border-radius:2px;pointer-events:none;z-index:30}
 .boardwrap.ok{animation:okglow .7s ease-out}
 @keyframes okglow{40%{box-shadow:0 0 0 4px #7fd36b,0 0 26px #7fd36b}}
@@ -281,6 +299,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       <div class="boardwrap">
         <div class="board" id="board" aria-label="Chess board"></div>
         <svg class="arrows" id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+        <div class="badges" id="badges" aria-hidden="true"></div>
         <div class="promo" id="promo" hidden></div>
         <div class="over" id="result" hidden>
           <div class="card">
@@ -306,6 +325,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       <p class="status" id="status">Loading TekoEngine…</p>
       <p class="info" id="info"></p>
       <p class="pv" id="pv"></p>
+      <div class="coach" id="coach" hidden>
+        <div class="coach-ava" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#mark"/></svg></div>
+        <div class="bubble"><div class="bubin" id="bubble"></div></div>
+      </div>
       <div class="acts altacts" id="altActs" hidden></div>
       <div class="elines" id="elines" hidden></div>
       <button class="small" id="live" hidden>Back to the game</button>
@@ -351,7 +374,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       </label>
       <label class="toggle">
         <input type="checkbox" id="liveRate">
-        <span><b>Rate moves as you play</b><small>Rates every move during the game, yours and TekoEngine's, the way the review does: a badge on the board, a mark in the move list and a line on what it was.</small></span>
+        <span><b>Rate moves as you play</b><small>Rates every move during the game, yours and TekoEngine's, the way the review does: a symbol on the piece and in the move list, and a coach's note on what it was and why.</small></span>
       </label>
       <button class="primary wide" id="newGame">New game</button>
     </section>
@@ -443,6 +466,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   // the opening names in openings.js.
   const RATINGS = TekoReview.RATINGS, WEAK = TekoReview.WEAK, GOOD = TekoReview.GOOD, KEY_MOMENTS = TekoReview.KEY_MOMENTS;
   const OPENINGS = window.TEKO_OPENINGS || null;
+  // Rating symbols, one for every rating: a circle in the rating's colour
+  // (.q-*) with a glyph. Text glyphs come from CSS (data-g), so they stay out
+  // of the move text; the others are small drawings.
+  const GLYPH_TEXT = { brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', blunder: '??' };
+  const GLYPH_SVG = {
+    best: '<path d="M12 2.6l2.75 5.6 6.15.9-4.45 4.3 1.05 6.1L12 16.6l-5.5 2.9 1.05-6.1L3.1 9.1l6.15-.9z"/>',
+    excellent: '<path d="M3.5 11h3.3v9H3.5zM8.8 20v-9l3.6-6.6c.9-1.6 3.3-.8 3 1L14.8 9.5H19c1.3 0 2.2 1.2 2 2.4l-1.2 6.4c-.2 1-1 1.7-2 1.7z"/>',
+    good: '<path class="s" d="M5.2 12.6l4.3 4.2 9.3-9.6"/>',
+    book: '<path d="M12 7.4C9.6 5.6 6.4 5 3 5.4v13c3.4-.4 6.6.2 9 2 2.4-1.8 5.6-2.4 9-2v-13c-3.4-.4-6.6.2-9 2z"/><path class="sp" d="M12 7.8v12.1"/>',
+    forced: '<path class="s" d="M4.5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>',
+    miss: '<path class="s" d="M7 7l10 10M17 7 7 17"/>',
+  };
+  const ratingIcon = (g) => `<span class="ri q-${g}" aria-hidden="true"` +
+    (GLYPH_TEXT[g] ? ` data-g="${GLYPH_TEXT[g]}"></span>` : `><svg viewBox="0 0 24 24">${GLYPH_SVG[g]}</svg></span>`);
+  // A symbol pops in: from small, a little past full size, then settling.
+  const POP = [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.14)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }];
+  const POP_EASE = 'cubic-bezier(.3,.7,.4,1)';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const motionOff = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -675,6 +715,20 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     o.start(t);
     o.stop(t + 0.11);
   }
+  // A low, falling tone: a blunder.
+  function low(t) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(123, t + 0.36);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    o.connect(g);
+    g.connect(actx.destination);
+    o.start(t);
+    o.stop(t + 0.45);
+  }
   function chime(t, f, gain, len) {
     const o = actx.createOscillator();
     o.type = 'triangle';
@@ -701,51 +755,80 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       else if (kind === 'illegal') knock(t, 480, 0.6);
       else if (kind === 'end') [523.25, 659.25, 783.99].forEach((f, i) => chime(t + 0.15 + i * 0.13, f, 0.13, 0.6));
       else if (kind === 'brilliant') { knock(t, 1700, 0.5); [880, 1318.5, 1760].forEach((f, i) => chime(t + 0.06 + i * 0.08, f, 0.09, 0.4)); }
+      else if (kind === 'shine') [880, 1318.5, 1760].forEach((f, i) => chime(t + i * 0.08, f, 0.08, 0.4));  // a brilliant move, rated
+      else if (kind === 'great') [784, 1175].forEach((f, i) => chime(t + i * 0.09, f, 0.08, 0.35));
+      else if (kind === 'blunder') low(t);
     } catch (e) {}
   }
   const moveSound = (san) => sound(/[+#]/.test(san) ? 'check' : san.includes('=') ? 'promote' : san.includes('x') ? 'capture'
                                    : san.startsWith('O-O') ? 'castle' : 'move');
 
   // ---- drawing ----
+  // The 64 squares are built once and then updated in place: a render touches
+  // only the squares whose highlight, label or piece changed, so a piece still
+  // sliding, or a captured piece still fading, is never cut short, and the
+  // highlights fade in and out (CSS transitions).
   let shown = { n: -1, key: '' };  // what the board showed last, to slide one-move steps
   let dropped = '';                 // a move just made by dragging: already in place, no slide
   let pendingGhost = null;          // the dragged piece, kept on its new square until the board shows the move
+  let landAt = 0;                   // when the piece sliding now lands (performance.now())
+  const squares = [];               // the square elements, in screen order
+  function boardSquares() {
+    if (!squares.length) {
+      for (let v = 0; v < 64; v++) {
+        const el = document.createElement('div');
+        el.k = {};  // what the square shows now: name, classes, style, label, piece
+        if (v % 8 === 0) el.rk = el.appendChild(Object.assign(document.createElement('span'), { className: 'rk' }));
+        if (v >= 56) el.fl = el.appendChild(Object.assign(document.createElement('span'), { className: 'fl' }));
+        squares.push(el);
+      }
+      boardEl.replaceChildren(...squares);
+    }
+    return squares;
+  }
   function renderBoard() {
     const n = shownN(), live = n === S.moves.length && !S.alt;
     const real = shownBoard(), pm = live && !analysisMode() ? S.premove : null;
     const pos = pm ? withPremove(real, pm) : real;
     const seq = S.alt ? posMoves() : S.moves.slice(0, n);
     const last = seq.length ? seq[seq.length - 1] : '';
-    const changed = seq.join(' ') !== shown.key;  // a new position: its highlights animate in
     const check = S.alt ? posFresh() && S.pos.st.check : live ? fresh() && S.st.check : /[+#]$/.test(history()[n - 1] || '');
     const kingIdx = check ? real.indexOf(turnAfter(n) === 'w' ? 'K' : 'k') : -1;
     const interactive = myTurn() || canPremove();
     if (S.sel && (!interactive || !isMine(real[sqIdx(S.sel)]))) S.sel = null;
     const targets = S.sel ? targetsFor(S.sel) : [];
-    const rated = S.alt ? null : rating(n), badgeSq = rated && RATINGS[rated.g].badge ? last.slice(2, 4) : '';
-    const badgePop = badgeNew(badgeSq ? `${n}:${rated.g}:${last}` : '');
-    let html = '';
+    const els = boardSquares();
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
-        const r = S.flipped ? row : 7 - row, f = S.flipped ? 7 - col : col, i = r * 8 + f, name = sqName(i), p = pos[i];
+        const r = S.flipped ? row : 7 - row, f = S.flipped ? 7 - col : col, i = r * 8 + f, name = sqName(i), p = pos[i] || '';
         const cls = ['sq', (r + f) % 2 ? 'l' : 'd'];
         if (pm && (name === pm.from || name === pm.to)) cls.push('pre');
-        else if (last && (name === last.slice(0, 2) || name === last.slice(2, 4))) cls.push('last', ...(changed ? ['fresh'] : []));
+        else if (last && (name === last.slice(0, 2) || name === last.slice(2, 4))) cls.push('last');
         if (name === S.sel) cls.push('sel');
-        if (i === kingIdx) cls.push('check', ...(changed ? ['fresh'] : []));
+        if (i === kingIdx) cls.push('check');
         if (targets.includes(name)) cls.push(p ? 'cap' : 'tgt');
         if (interactive && isMine(p)) cls.push('mine');
+        if (drag && drag.hover === name) cls.push('hov');
         const mk = marks.squares.get(name);
         if (mk) cls.push('mk');
+        const el = els[row * 8 + col], k = el.k, c = cls.join(' '), style = mk ? `--mk:${mk}` : '';
         const label = name + (p ? `, ${isWhite(p) ? 'white' : 'black'} ${NAMES[p.toLowerCase()]}` : '');
-        html += `<div class="${cls.join(' ')}" data-sq="${name}"${mk ? ` style="--mk:${mk}"` : ''} aria-label="${label}">` +
-          (col === 0 ? `<span class="rk">${r + 1}</span>` : '') +
-          (row === 7 ? `<span class="fl">${FILES[f]}</span>` : '') +
-          (p ? pieceSvg(p) : '') +
-          (name === badgeSq ? `<span class="badge q-${rated.g}${badgePop ? ' pop' : ''}" aria-hidden="true">${RATINGS[rated.g].badge}</span>` : '') + '</div>';
+        if (k.name !== name) {
+          k.name = el.dataset.sq = name;
+          if (el.rk) el.rk.textContent = r + 1;
+          if (el.fl) el.fl.textContent = FILES[f];
+        }
+        if (k.cls !== c) el.className = k.cls = c;
+        if (k.style !== style) el.style.cssText = k.style = style;
+        if (k.label !== label) el.setAttribute('aria-label', k.label = label);
+        if (k.piece !== p) {
+          if (el.pc) el.pc.remove();
+          el.pc = null;
+          if (p) { el.insertAdjacentHTML('beforeend', pieceSvg(p)); el.pc = el.lastElementChild; }
+          k.piece = p;
+        }
       }
     }
-    boardEl.innerHTML = html;
     $('frame').classList.toggle('flipped', S.flipped);
     $('frame').classList.toggle('review', !live);
 
@@ -760,11 +843,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     }
     dropped = '';
     shown = { n: len, key };
-    if (drag) {  // a piece is being dragged while the board redraws (the engine moved)
-      hideOrigin();
-      if (drag.hover && sqEl(drag.hover)) sqEl(drag.hover).classList.add('hov');
-    }
+    if (drag) hideOrigin();  // a piece is being dragged while the board updates (the engine moved)
+    else for (const pc of boardEl.querySelectorAll('.pc.lift')) pc.classList.remove('lift');
     if (pendingGhost) { pendingGhost.remove(); pendingGhost = null; }
+    renderBadge(S.alt ? null : rating(n), last, n, live);
     renderArrows();
   }
 
@@ -783,19 +865,21 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (before[sqIdx(to)]) fade(to, before[sqIdx(to)], ms * 0.55);
     else if (p && p.toUpperCase() === 'P' && from[0] !== to[0]) fade(to[0] + from[1], before[sqIdx(to[0] + from[1])], ms * 0.55);
   }
-  // Slides the piece now on square b from square a; longer moves take a
-  // little longer. Returns the duration in milliseconds.
+  // Slides the piece now on square b from square a, floating in and settling
+  // softly; longer moves take a little longer (0.25 to 0.45 s). Returns the
+  // duration in milliseconds.
   function slide(a, b) {
     const ea = boardEl.querySelector(`[data-sq="${a}"]`), eb = boardEl.querySelector(`[data-sq="${b}"]`);
     const pc = eb && eb.querySelector('.pc:not(.gone)');
     if (!ea || !pc) return 0;
     const ra = ea.getBoundingClientRect(), rb = eb.getBoundingClientRect();
-    const dx = ra.left - rb.left, dy = ra.top - rb.top, squares = Math.hypot(dx, dy) / Math.max(1, rb.width);
-    const ms = Math.round(Math.min(300, 120 + 26 * squares));
+    const dx = ra.left - rb.left, dy = ra.top - rb.top, dist = Math.hypot(dx, dy) / Math.max(1, rb.width);
+    const ms = Math.round(Math.min(450, 230 + 32 * dist));
     pc.classList.add('moving');
     const anim = pc.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'translate(0,0)' }],
-                            { duration: ms, easing: 'cubic-bezier(.2,.75,.25,1)' });
+                            { duration: ms, easing: 'cubic-bezier(.3,.45,.2,1)' });
     anim.onfinish = anim.oncancel = () => pc.classList.remove('moving');
+    landAt = performance.now() + ms;
     return ms;
   }
   // A captured piece stays until the capturing piece arrives, then fades out.
@@ -803,11 +887,47 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const el = boardEl.querySelector(`[data-sq="${sq}"]`);
     if (!el || !piece) return;
     el.insertAdjacentHTML('afterbegin', pieceSvg(piece, ' gone'));
-    el.querySelector('.pc.gone').style.animationDelay = Math.round(delay || 0) + 'ms';
+    const ghost = el.firstElementChild;
+    ghost.style.animationDelay = Math.round(delay || 0) + 'ms';
+    ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
+    setTimeout(() => ghost.remove(), (delay || 0) + 700);  // also when animations are off
   }
-  // Rating badges pop in once, when they first appear for a move.
-  let lastBadge = '';
-  const badgeNew = (key) => { const fresh = key !== lastBadge; lastBadge = key; return fresh; };
+  // The rating of the move shown, as a symbol on the corner of the square the
+  // piece went to. A new one pops in once the piece has landed, and the one
+  // it replaces shrinks away. During the game, with live rating on, a
+  // brilliant or great move chimes and a blunder sounds low.
+  let badgeEl = null;
+  function renderBadge(rated, last, n, live) {
+    const to = rated && last ? last.slice(2, 4) : '', key = to ? `${n}:${last}:${rated.g}` : '';
+    if (badgeEl && badgeEl.dataset.k === key) { placeBadge(badgeEl, to); return; }
+    if (badgeEl) {
+      const old = badgeEl;
+      badgeEl = null;
+      if (motionOff.matches) old.remove();
+      else old.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.5)' }],
+                       { duration: 170, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
+    }
+    if (!key) return;
+    $('badges').insertAdjacentHTML('beforeend', ratingIcon(rated.g));
+    badgeEl = $('badges').lastElementChild;
+    badgeEl.dataset.k = key;
+    badgeEl.dataset.sq = to;
+    placeBadge(badgeEl, to);
+    const wait = motionOff.matches ? 0 : Math.max(0, landAt - performance.now());
+    if (!motionOff.matches) badgeEl.animate(POP, { duration: 380, delay: wait, easing: POP_EASE, fill: 'backwards' });
+    if (live && S.liveRate && !reviewDone()) {
+      const tone = { brilliant: 'shine', great: 'great', blunder: 'blunder' }[rated.g];
+      if (tone) setTimeout(() => sound(tone), wait + 40);
+    }
+  }
+  // Near the top right corner of the square, inside the board on its edges.
+  function placeBadge(el, sq) {
+    if (!sq) return;
+    const [cx, cy] = centre(sq);  // the square's centre, in board units (0 to 8)
+    el.dataset.sq = sq;
+    el.style.left = Math.min(97.2, (cx + 0.36) * 12.5) + '%';
+    el.style.top = Math.max(2.8, (cy - 0.36) * 12.5) + '%';
+  }
   // The board turns around with every piece gliding to its new place.
   function flipBoard() {
     const from = new Map();
@@ -872,7 +992,15 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     return `<g opacity=".82"${cls ? ` class="${cls}"` : ''}><polyline points="${pts.map(([x, y]) => r3(x) + ',' + r3(y)).join(' ')}" fill="none" stroke="${color}" ` +
       `stroke-width=".19" stroke-linejoin="round"/><polygon points="${r3(tx)},${r3(ty)} ${r3(bx + nx)},${r3(by + ny)} ${r3(bx - nx)},${r3(by - ny)}" fill="${color}"/></g>`;
   }
-  let drawnArrows = new Set();  // arrows already on the board: only new ones fade in
+  // The arrows on the board, by key: a new one fades in, one no longer wanted
+  // fades out; the arrow being drawn with a right-drag follows the pointer.
+  const arrowEls = new Map();
+  let drawnKey = '';  // the arrow drawn last with a right-drag: it stays as it is when the drag ends
+  const svgNode = (markup) => {
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    t.innerHTML = markup;
+    return t.firstElementChild;
+  };
   function renderArrows() {
     const h = S.hint, list = [];
     if (h && h.key === S.moves.join(' ') && !reviewing() && !over()) list.push([h.uci, HINT_ARROW]);
@@ -881,11 +1009,28 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const top = S.alt && S.alt.mode === 'explore' ? linesCache.get(posKey()) : null;
     if (top && top.ok && !top.terminal && top.best) list.push([top.best, HINT_ARROW]);
     for (const [k, c] of marks.arrows) list.push([k, c]);
-    const keys = new Set(list.map(([m, c]) => m.slice(0, 4) + c));
-    let html = list.map(([m, c]) => arrowSvg(m.slice(0, 2), m.slice(2, 4), c, drawnArrows.has(m.slice(0, 4) + c) ? '' : 'fresh')).join('');
-    if (rdrag && rdrag.to !== rdrag.from) html += arrowSvg(rdrag.from, rdrag.to, ARROW[rdrag.mod]);
-    drawnArrows = keys;
-    $('arrows').innerHTML = html;
+    const svg = $('arrows'), want = new Map(list.map(([m, c]) => [m.slice(0, 4) + c + (S.flipped ? '/f' : ''), [m, c]]));
+    for (const [k, g] of arrowEls) {
+      if (want.has(k)) continue;
+      arrowEls.delete(k);
+      g.classList.add('out');
+      if (motionOff.matches) g.remove();
+      else g.animate([{ opacity: 0.82 }, { opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove();
+    }
+    const drawing = svg.querySelector('.rdrag');
+    if (drawing) drawing.remove();
+    for (const [k, [m, c]] of want) {
+      if (arrowEls.has(k)) continue;
+      const g = svgNode(arrowSvg(m.slice(0, 2), m.slice(2, 4), c));
+      svg.appendChild(g);
+      arrowEls.set(k, g);
+      if (!motionOff.matches && m.slice(0, 4) + c !== drawnKey) g.animate([{ opacity: 0 }, { opacity: 0.82 }], { duration: 240, easing: 'ease-out' });
+    }
+    drawnKey = '';
+    if (rdrag && rdrag.to !== rdrag.from) {
+      svg.appendChild(svgNode(arrowSvg(rdrag.from, rdrag.to, ARROW[rdrag.mod], 'rdrag')));
+      drawnKey = rdrag.from + rdrag.to + ARROW[rdrag.mod];
+    }
   }
 
   function renderPlayers() {
@@ -931,8 +1076,27 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     : Math.abs(e.cp) < 5 ? 'about even' : `${e.cp > 0 ? 'White' : 'Black'} +${(Math.abs(e.cp) / 100).toFixed(2)}`);
   const moveLabel = (k) => `${Math.ceil(k / 2)}${k % 2 ? '.' : '…'} ${history()[k - 1] || ''}`;
 
+  // The status card's text is gathered first and written only where it
+  // changed, so nothing in the card restarts or flickers on a redraw.
+  const sink = () => ({ textContent: '', innerHTML: null });
+  function put(el, v) {
+    if (v.innerHTML !== null) {
+      if (el.htmlKey !== v.innerHTML) { el.innerHTML = v.innerHTML; el.htmlKey = v.innerHTML; }
+    } else if (el.htmlKey !== undefined || el.textContent !== v.textContent) {
+      el.textContent = v.textContent;
+      el.htmlKey = undefined;
+    }
+  }
   function renderStatus() {
-    const status = $('status'), info = $('info'), pv = $('pv');
+    const status = sink(), info = sink(), pv = sink();
+    coachNext = null;
+    statusBody(status, info, pv);
+    put($('status'), status);
+    put($('info'), info);
+    put($('pv'), pv);
+    applyCoach(coachNext);
+  }
+  function statusBody(status, info, pv) {
     const res = result();
     $('result').hidden = !res || S.closed === closeKey() || reviewing() || !!reviewDone();
     if (res) {
@@ -941,9 +1105,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       $('resIcon').innerHTML = ICONS[res.kind];
     }
     $('live').hidden = S.alt ? S.alt.mode !== 'explore' : !reviewing();
-    $('live').textContent = S.alt ? 'Back to the game' : res ? 'Final position' : 'Back to the game';
-    pv.textContent = '';
-    info.textContent = '';
+    put($('live'), { textContent: S.alt ? 'Back to the game' : res ? 'Final position' : 'Back to the game', innerHTML: null });
     renderAltActs();
     renderLines();
     if (S.failed) { status.textContent = S.failed; return; }
@@ -969,37 +1131,139 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       const r = S.info;
       info.textContent = r.book ? `TekoEngine played ${r.san} from its opening book`
         : `TekoEngine played ${r.san} · depth ${r.depth} · ${fmtNodes(r.nodes)} positions` + (S.evalWhite ? ` · ${fmtEval(S.evalWhite)}` : '');
-      if (!r.book && r.pv.length > 1) pv.textContent = 'Expected line: ' + r.pv.join(' ');
+      if (!r.book && r.pv.length > 1 && !S.liveRate) pv.textContent = 'Expected line: ' + r.pv.join(' ');
     } else if (!res && !S.moves.length && S.color === 'w') info.textContent = 'You have White. Make the first move.';
-    if (S.liveRate && !res && S.moves.length) {  // the last move's rating, during the game
-      const n = S.moves.length, lr = liveRatings(), x = lr && lr.grades[n];
-      if (x) {
-        const prev = lr.plies[n - 1], G = RATINGS[x.g];
-        pv.textContent = `${moveLabel(n)}${x.g === 'miss' ? G.badge : G.nag} is ${G.word}` + (GOOD.includes(x.g) ? '.' : `. Best was ${prev.san}.`);
-      } else pv.textContent = `Rating ${moveLabel(n)}…`;
-    }
+    if (S.liveRate && !res && S.moves.length) coachNext = coachNote();
   }
 
-  const shownNags = new Set();  // move-list marks already shown (each pops in once)
-  function renderMoves() {
-    const h = history(), n = shownN();
-    const btn = (i) => {
-      const r = rating(i + 1), nag = r ? (r.g === 'miss' ? RATINGS.miss.badge : RATINGS[r.g].nag) : '';
-      const mk = `${i}:${S.moves[i]}:${r ? r.g : ''}`, popNag = !!nag && !shownNags.has(mk);
-      if (nag) shownNags.add(mk);
-      return `<button class="mv${i + 1 === n ? ' cur' : ''}${r ? ' q-' + r.g : ''}" data-ply="${i + 1}"` +
-        (i + 1 === n ? ' aria-current="true"' : '') + (r ? ` aria-label="${esc(h[i])}, ${RATINGS[r.g].name.toLowerCase()}"` : '') +
-        `>${esc(h[i])}${nag ? `<i class="nag${popNag ? ' pop' : ''}">${nag}</i>` : ''}</button>`;
+  // ---- the coach: a note on each move while moves are rated as you play ----
+  // Your last move gets a note (its rating, why, and the better move), and
+  // TekoEngine's reply one too when it stands out (a key moment). While your
+  // move is being rated, the coach is "typing".
+  let coachNext = null, coachKey = '', coachRows = [];
+  function coachNote() {
+    const lr = liveRatings(), N = S.moves.length, mine = sideOf(N) === S.color ? N : N - 1;
+    const say = (k, engine) => {
+      const x = lr && lr.grades[k];
+      if (!x) return null;
+      const G = RATINGS[x.g], prev = lr.plies[k - 1], here = lr.plies[k];
+      let why = '';
+      try { why = TekoReview.reason(k, lr, lr.plies, S.moves); } catch (e) { why = ''; }
+      let text;
+      if (engine) {
+        text = `<b>TekoEngine's ${esc(moveLabel(k))} is ${G.word}.</b> ` +
+          esc(WEAK.includes(x.g) && x.g !== 'miss' ? 'Look for a way to punish it.' : why);
+      } else {
+        text = `<b>${esc(moveLabel(k))} is ${G.word}.</b> ${esc(why)}` +
+          (GOOD.includes(x.g) || here.term || !prev.san ? '' : ` Best was ${esc(prev.san)}.`);
+      }
+      return { g: x.g, html: `<div class="row">${ratingIcon(x.g)}<p>${text}</p></div>` };
     };
-    let html = '';
-    for (let i = 0; i < h.length; i += 2) html += `<span class="n">${i / 2 + 1}.</span>` + btn(i) + (i + 1 < h.length ? btn(i + 1) : '<span></span>');
-    const el = $('moves');
-    el.innerHTML = html;
-    const cur = el.querySelector('.cur');
-    if (!reviewing()) el.scrollTop = el.scrollHeight;
-    else if (cur && (cur.offsetTop < el.scrollTop || cur.offsetTop + cur.offsetHeight > el.scrollTop + el.clientHeight)) {
-      el.scrollTop = cur.offsetTop - el.clientHeight / 2;
+    const rows = [];
+    if (mine >= 1) {
+      rows.push(say(mine, false) || { g: '...', html: '<div class="row"><span class="typing" role="img" aria-label="Rating your move"><i></i><i></i><i></i></span></div>' });
     }
+    if (N > mine) {
+      const reply = say(N, true);
+      if (reply && KEY_MOMENTS.includes(reply.g)) rows.push(reply);
+    }
+    if (!rows.length) return null;
+    return { key: S.moves.join(' ') + '|' + rows.map((r) => r.g).join(','), rows: rows.map((r) => r.html) };
+  }
+  // Shows the coach's note: the bubble slides in the first time, then each
+  // new note fades in row by row, its symbol popping, as the bubble's height
+  // follows smoothly; it slides away when there is nothing to say.
+  function applyCoach(want) {
+    const box = $('coach'), bub = $('bubble');
+    if (!want) {
+      coachKey = '';
+      coachRows = [];
+      if (box.hidden || box.leaving) return;
+      if (motionOff.matches) { box.hidden = true; return; }
+      const a = box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px)' }],
+                            { duration: 180, easing: 'ease-in', fill: 'forwards' });
+      box.leaving = a;
+      a.onfinish = () => { if (box.leaving === a) { box.hidden = true; box.leaving = null; a.cancel(); } };
+      return;
+    }
+    if (want.key === coachKey && !box.leaving) return;
+    const first = box.hidden || !!box.leaving;
+    if (box.leaving) { box.leaving.cancel(); box.leaving = null; }
+    coachKey = want.key;
+    box.hidden = false;
+    const h0 = first ? 0 : bub.offsetHeight, was = coachRows;
+    bub.innerHTML = want.rows.join('');
+    coachRows = want.rows;
+    if (motionOff.matches) return;
+    if (first) {
+      box.animate([{ opacity: 0, transform: 'translateY(10px) scale(.97)' }, { opacity: 1, transform: 'none' }],
+                  { duration: 320, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    } else {
+      const h1 = bub.offsetHeight;
+      if (h1 !== h0) bub.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 280, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    }
+    [...bub.children].forEach((row, i) => {
+      if (!first && was[i] === want.rows[i]) return;
+      row.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' });
+      const ri = row.querySelector('.ri');
+      if (ri) ri.animate(POP, { duration: 380, delay: 80, easing: POP_EASE, fill: 'backwards' });
+    });
+  }
+
+  // The move list is updated in place: new moves fade in, a rating symbol
+  // pops in next to its move once (in a slot kept free for it, so the move
+  // doesn't shift), and the list scrolls smoothly to the newest move.
+  const moveEls = [];  // per ply: {b: button, n: move number or null, key, g}
+  let movesBuilt = false;
+  function renderMoves() {
+    const h = history(), n = shownN(), list = $('moves'), anim = movesBuilt && !motionOff.matches;
+    list.classList.toggle('rated', S.liveRate || !!ratings());
+    while (moveEls.length > h.length) {
+      const m = moveEls.pop();
+      m.b.remove();
+      if (m.n) m.n.remove();
+    }
+    for (let i = 0; i < h.length; i++) {
+      let m = moveEls[i];
+      if (!m) {
+        m = { b: document.createElement('button'), n: null, key: '', g: '' };
+        if (i % 2 === 0) m.n = list.appendChild(Object.assign(document.createElement('span'), { className: 'n', textContent: `${i / 2 + 1}.` }));
+        m.b.dataset.ply = i + 1;
+        m.b.innerHTML = '<span class="ris"></span><span class="san"></span>';
+        list.appendChild(m.b);
+        moveEls.push(m);
+        if (anim) m.b.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      }
+      const key = S.moves[i] + ' ' + h[i];
+      if (m.key !== key) {
+        m.b.lastChild.textContent = h[i];
+        m.key = key;
+        m.g = '';
+        m.b.firstChild.textContent = '';
+        m.b.removeAttribute('aria-label');
+      }
+      const r = rating(i + 1), g = r ? r.g : '', cls = 'mv' + (i + 1 === n ? ' cur' : '');
+      if (m.b.className !== cls) m.b.className = cls;
+      if (i + 1 === n) m.b.setAttribute('aria-current', 'true');
+      else m.b.removeAttribute('aria-current');
+      if (m.g !== g) {
+        m.g = g;
+        if (g) m.b.setAttribute('aria-label', `${h[i]}, ${RATINGS[g].name.toLowerCase()}`);
+        else m.b.removeAttribute('aria-label');
+        m.b.firstChild.innerHTML = g ? ratingIcon(g) : '';
+        if (g && anim) m.b.firstChild.firstChild.animate(POP, { duration: 360, easing: POP_EASE });
+      }
+    }
+    const smooth = anim ? 'smooth' : 'auto';
+    if (!reviewing()) {
+      if (list.scrollHeight - list.scrollTop - list.clientHeight > 2) list.scrollTo({ top: list.scrollHeight, behavior: smooth });
+    } else {
+      const cur = moveEls[n - 1] && moveEls[n - 1].b;
+      if (cur && (cur.offsetTop < list.scrollTop || cur.offsetTop + cur.offsetHeight > list.scrollTop + list.clientHeight)) {
+        list.scrollTo({ top: cur.offsetTop - list.clientHeight / 2, behavior: smooth });
+      }
+    }
+    movesBuilt = true;
   }
 
   function renderControls() {
@@ -1216,7 +1480,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (n === before + 1 && history()[n - 1]) {
       const r = rating(n);
       if (r && r.g === 'brilliant') sound('brilliant');
-      else moveSound(history()[n - 1]);
+      else {
+        moveSound(history()[n - 1]);
+        if (r && (r.g === 'great' || r.g === 'blunder')) setTimeout(() => sound(r.g), 90);
+      }
     }
     ensurePos();
   }
@@ -1398,7 +1665,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     }
     const x = r.grades[n], prev = rv.plies[n - 1], here = rv.plies[n], G = RATINGS[x.g];
     const whose = sideOf(n) === S.color ? 'Your' : "TekoEngine's";
-    status.textContent = `${moveLabel(n)}${G.nag} is ${G.word}`;
+    status.innerHTML = ratingIcon(x.g) + esc(`${moveLabel(n)} is ${G.word}`);
     let text = TekoReview.reason(n, r, rv.plies, S.moves);
     if (!here.term) {
       text += GOOD.includes(x.g) ? ` ${whose} winning chances: ${pct(x.after)}.`
@@ -1652,15 +1919,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     for (const id of Object.keys(RATINGS)) {
       const a = count[you][id] || 0, b = count[eng][id] || 0;
       if (id === 'forced' && !a && !b) continue;
-      const mark = RATINGS[id].badge || RATINGS[id].nag;
-      html += `<span class="k q-${id}"><i></i>${RATINGS[id].name}${mark ? ` <em>${mark}</em>` : ''}</span>` +
+      html += `<span class="k">${ratingIcon(id)}${RATINGS[id].name}</span>` +
         `<span class="v">${a}</span><span class="v">${b}</span>`;
     }
     html += '</div>';
     const weak = myMistakes();
     html += '<h3 class="grh">Your mistakes</h3>' + (weak.length
-      ? '<div class="grmoments">' + weak.map((k) => `<button class="q-${r.grades[k].g}" data-ply="${k}" ` +
-          `aria-label="${esc(moveLabel(k))}, ${RATINGS[r.grades[k].g].name.toLowerCase()}">${esc(moveLabel(k))}<i>${RATINGS[r.grades[k].g].badge}</i></button>`).join('') +
+      ? '<div class="grmoments">' + weak.map((k) => `<button data-ply="${k}" ` +
+          `aria-label="${esc(moveLabel(k))}, ${RATINGS[r.grades[k].g].name.toLowerCase()}">${ratingIcon(r.grades[k].g)}${esc(moveLabel(k))}</button>`).join('') +
         `</div><button class="primary wide grretry" id="grRetry">Retry your mistakes</button>`
       : '<p class="grnote">None: every move you played held up.</p>');
     body.innerHTML = html;

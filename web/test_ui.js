@@ -2,8 +2,8 @@
 // drag (lift, hover outline, fly-back), right-click marks and arrows, premoves,
 // take back, review, hint, PGN copy, resign, playing Black, castling and
 // en passant in review, promotion, the strength scales, live move ratings, the
-// game-over card, exploring a finished game, the game review, and phone, pane
-// and dark layouts. Needs Playwright with Chromium:
+// game-over card, exploring a finished game, the game review, smooth play with
+// rating symbols and the coach's notes, and phone, pane and dark layouts. Needs Playwright with Chromium:
 //   npm install playwright && npx playwright install chromium
 // Build the page, serve it, then run the test (screenshots go to the folder given):
 //   web/build.sh
@@ -84,11 +84,18 @@ async function restore(page, state) {
   await waitYourMove(page);
   console.log('after 1.e4:', await page.textContent('#info'));
 
-  // 2b. Live ratings: switched on mid-game, the moves so far get rated
+  // 2b. Live ratings: switched on mid-game, the moves so far get rated, each
+  // with its symbol on the board, in the move list and in the coach's note
   await page.check('#liveRate');
-  await page.waitForFunction(() => /^1… \S+ is /.test(document.getElementById('pv').textContent), null, { timeout: 20000 });
-  console.log('live rating:', await page.textContent('#pv'));
+  await page.waitForFunction(() => /^1\. e4 is /.test(document.getElementById('bubble').textContent) &&
+                             document.querySelectorAll('#moves .mv .ri').length === 2, null, { timeout: 20000 });
+  console.log('coach:', await page.textContent('#bubble'));
+  assert.strictEqual(await page.locator('#bubble .ri').count() >= 1, true, 'a symbol in the coach note');
+  const lastTo = await page.evaluate(() => JSON.parse(localStorage.getItem('teko-play-v1')).moves[1].slice(2, 4));
+  await page.waitForFunction((sq) => document.querySelector(`#badges .ri[data-sq="${sq}"]`), lastTo, { timeout: 5000 });
+  assert.strictEqual(await page.locator('#badges .ri').count(), 1, 'one symbol on the board, on the last move');
   await page.uncheck('#liveRate');
+  await page.waitForFunction(() => document.getElementById('coach').hidden && !document.querySelector('#moves.rated'));
 
   // 3. Drag g1 to f3
   const a = await sq(page, 'g1').boundingBox(), b = await sq(page, 'f3').boundingBox();
@@ -141,7 +148,8 @@ async function restore(page, state) {
   assert.strictEqual(await page.locator('#arrows g').count(), 1, 'one arrow drawn');
   assert.strictEqual((await page.getAttribute('#arrows polyline', 'points')).split(' ').length, 3, 'knight arrows bend');
   await sq(page, 'a6').click();
-  assert.strictEqual(await page.locator('.sq.mk').count() + await page.locator('#arrows g').count(), 0, 'left click clears marks');
+  assert.strictEqual(await page.locator('.sq.mk').count() + await page.locator('#arrows g:not(.out)').count(), 0, 'left click clears marks');
+  await page.waitForFunction(() => !document.querySelector('#arrows g'), null, { timeout: 2000 });  // after fading out
 
   // 6. Review: start position, step forward with the keyboard, click the board to return
   await page.click('#navFirst');
@@ -284,13 +292,17 @@ async function restore(page, state) {
   const accYou = +(await page.textContent('#accYou')), accEngine = +(await page.textContent('#accEngine'));
   assert.ok(accYou > accEngine && accEngine >= 0 && accYou <= 100, `accuracies: you ${accYou}, engine ${accEngine}`);
   const rated = await page.locator('#moves .mv').allTextContents();
-  assert.strictEqual(rated[5], 'Nf6??', 'Nf6 is a blunder');
-  assert.strictEqual(rated[6], 'Qxf7#', 'the mate carries no mark');
+  assert.strictEqual(rated[5], 'Nf6', 'the move text carries no mark');
+  assert.strictEqual(await page.locator('#moves .mv').nth(5).locator('.ri.q-blunder').count(), 1, 'Nf6 is a blunder');
+  assert.strictEqual(await page.locator('#moves .mv').nth(6).locator('.ri.q-best').count(), 1, 'the mate is the best move');
+  assert.strictEqual(await page.locator('#moves .mv .ri').count(), 7, 'every move has its symbol');
   assert.strictEqual(await page.locator('#moves .mv').nth(6).getAttribute('aria-label'), 'Qxf7#, best');
-  assert.strictEqual(await page.locator('.sq[data-sq="f7"] .badge').textContent(), '✓', 'badge on the last move');
+  assert.strictEqual(await page.locator('#badges .ri[data-sq="f7"].q-best').count(), 1, 'the best-move symbol on the last move');
+  assert.strictEqual(await page.locator('#status .ri.q-best').count(), 1, 'the symbol next to the move in the title');
   assert.strictEqual(await page.textContent('#status'), '4. Qxf7# is the best move');
   await page.locator('#moves .mv').nth(5).click();
-  assert.strictEqual(await page.textContent('#status'), '3… Nf6?? is a blunder');
+  assert.strictEqual(await page.textContent('#status'), '3… Nf6 is a blunder');
+  await page.waitForFunction(() => document.querySelectorAll('#badges .ri').length === 1 && document.querySelector('#badges .ri.q-blunder[data-sq="f6"]'));
   const why = await page.textContent('#info');
   assert.ok(why.startsWith('It allows mate in 1') && why.includes('Best was '), why);
   assert.ok(await page.locator('#arrows g').count() >= 1, 'an arrow shows the better move');
@@ -310,7 +322,7 @@ async function restore(page, state) {
   await page.mouse.click(graph.x + 2, graph.y + graph.height / 2);
   assert.strictEqual(await page.textContent('#status'), 'Start position', 'the graph jumps to the start');
   await page.click('#grNext');
-  assert.strictEqual(await page.textContent('#status'), '3… Nf6?? is a blunder', 'the next key moment');
+  assert.strictEqual(await page.textContent('#status'), '3… Nf6 is a blunder', 'the next key moment');
   // Explore: a move on the board of a reviewed game starts a line of its own
   await page.click('#navFirst');
   await page.waitForFunction(() => document.querySelectorAll('#elines .eline').length === 3, null, { timeout: 20000 });
@@ -339,14 +351,15 @@ async function restore(page, state) {
   await page.click('#undo');
   await waitYourMove(page);
   assert.ok(await page.$eval('#gr', (el) => el.hidden), 'take back drops the review');
-  assert.strictEqual(await page.locator('#moves .nag').count(), 0, 'no ratings in a game that goes on');
+  assert.strictEqual(await page.locator('#moves .ri').count(), 0, 'no ratings in a game that goes on');
+  await page.waitForFunction(() => !document.querySelector('#badges .ri'));
 
   // 13c. Retry your mistakes (restored: the player is mated after 2.g4)
   await restore(page, { moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'], color: 'w', level: 'full', defensive: true, flipped: false });
   await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
   await page.click('#resReview');
   await page.waitForSelector('#grRetry', { timeout: 30000 });
-  assert.ok((await page.locator('#moves .mv').nth(2).textContent()).startsWith('g4??'), 'g4 is a blunder');
+  assert.strictEqual(await page.locator('#moves .mv').nth(2).locator('.ri.q-blunder').count(), 1, 'g4 is a blunder');
   await page.click('#grRetry');
   await page.waitForFunction(() => /^Retry 1 of \d+$/.test(document.getElementById('status').textContent));
   const tries = +(await page.textContent('#status')).split(' of ')[1];
@@ -365,6 +378,37 @@ async function restore(page, state) {
   assert.strictEqual(await page.textContent('#status'), 'Retry finished');
   await page.click('#altActs [data-act=exit]');
   assert.ok((await page.textContent('#status')).includes(' is '), 'back in the review');
+
+  // 13d. Smooth play with live ratings: a click move keeps sliding (nothing
+  // redraws the board under it), the squares are never rebuilt, a piece stays
+  // the same element while later moves and ratings arrive, and the coach notes
+  // your move with its symbol
+  await page.evaluate(() => localStorage.removeItem('teko-review-v1'));
+  await restore(page, { moves: [], color: 'w', scale: 'cf', cf: 800, defensive: true, flipped: false, liveRate: true });
+  await waitYourMove(page);
+  await page.evaluate(() => { for (const el of document.querySelectorAll('.sq')) el.dataset.probe = '1'; });
+  await sq(page, 'e2').click();
+  await sq(page, 'e4').click();
+  const sliding = await page.evaluate(() => new Promise((ok) => {
+    const t0 = performance.now();
+    const tick = () => {  // once the pawn is on e4, it must still be sliding a frame later
+      const pc = document.querySelector('.sq[data-sq="e4"] .pc:not(.gone)');
+      if (pc) { requestAnimationFrame(() => ok(pc.isConnected && pc.getAnimations().some((a) => a.playState === 'running'))); return; }
+      if (performance.now() - t0 > 5000) { ok(false); return; }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }));
+  assert.ok(sliding, 'the moved pawn slides without being cut off');
+  await page.waitForFunction(() => /^1\. e4 is /.test(document.getElementById('bubble').textContent), null, { timeout: 20000 });
+  assert.strictEqual(await page.locator('#bubble .row .ri').count() >= 1, true, 'the coach note has the symbol');
+  await page.evaluate(() => { document.querySelector('.sq[data-sq="e4"] .pc:not(.gone)').dataset.probe = 'e4'; });
+  await waitMoves(page, 2);
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv .ri').length === 2, null, { timeout: 20000 });
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll('.sq')].every((el) => el.dataset.probe === '1')), 'the squares are never rebuilt');
+  assert.strictEqual(await page.locator('.sq[data-sq="e4"] .pc[data-probe="e4"]').count(), 1, 'the pawn on e4 was never redrawn');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: OUT + '/coach.png' });
 
   // 14. Layouts: 720 px pane (two columns), phones, dark theme
   const shoot = async (w, h, name, mobile) => {
