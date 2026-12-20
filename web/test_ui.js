@@ -1,8 +1,9 @@
 // End-to-end test of the play page in a headless browser: moves by click and
 // drag (lift, hover outline, fly-back), right-click marks and arrows, premoves,
 // take back, review, hint, PGN copy, resign, playing Black, castling and
-// en passant in review, promotion, the Elo slider, the game-over card, the game
-// review, and phone, pane and dark layouts. Needs Playwright with Chromium:
+// en passant in review, promotion, the strength scales, live move ratings, the
+// game-over card, exploring a finished game, the game review, and phone, pane
+// and dark layouts. Needs Playwright with Chromium:
 //   npm install playwright && npx playwright install chromium
 // Build the page, serve it, then run the test (screenshots go to the folder given):
 //   web/build.sh
@@ -52,18 +53,27 @@ async function restore(page, state) {
   assert.ok((await page.textContent('#pBottom')).includes('You'));
   await page.click('#levels [data-level=casual]');
   assert.strictEqual(await page.getAttribute('#levels [data-level=casual]', 'aria-checked'), 'true');
+  assert.strictEqual(await page.getAttribute('#scaleCf', 'aria-pressed'), 'true', 'chess.com feel is the default scale');
   const casual = await page.getAttribute('#levels [data-level=casual]', 'data-elo');
   assert.strictEqual(await page.inputValue('#elo'), casual);
-  assert.ok((await page.textContent('#lvlDesc')).includes(`${casual} Elo`));
-  // 1b. The Elo slider sets any strength in steps of 50; its top end is full strength
+  assert.ok((await page.textContent('#lvlDesc')).includes(`rated about ${casual} on chess.com`));
+  // 1b. The slider sets any strength in steps of 50; its top end is full strength
   const slide = (v) => page.$eval('#elo', (el, x) => { el.value = x === 'max' ? el.max : x; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   await slide('1450');
-  assert.strictEqual(await page.textContent('#eloOut'), '1450 Elo');
+  assert.strictEqual(await page.textContent('#eloOut'), '1450');
   assert.strictEqual(await page.locator('#levels [aria-checked=true]').count(), 0, 'no preset is 1450');
-  assert.ok((await page.textContent('#pTop')).includes('1450 Elo'), 'the engine bar shows the strength');
+  assert.ok((await page.textContent('#pTop')).includes('1450 · chess.com feel'), 'the engine bar shows the strength');
   await slide('max');
   assert.strictEqual(await page.textContent('#eloOut'), 'Full');
   assert.strictEqual(await page.getAttribute('#levels [data-level=full]', 'aria-checked'), 'true');
+  // 1c. The Real-feel scale keeps its own setting and presets
+  await page.click('#scaleReal');
+  assert.strictEqual(await page.getAttribute('#levels [data-level=casual]', 'data-elo'), '1000');
+  await page.click('#levels [data-level=casual]');
+  assert.strictEqual(await page.textContent('#eloOut'), '1000 Elo');
+  assert.ok((await page.textContent('#pTop')).includes('1000 Elo · real feel'));
+  await page.click('#scaleCf');
+  assert.strictEqual(await page.textContent('#eloOut'), 'Full', 'each scale keeps its own value');
   await page.click('#levels [data-level=casual]');
 
   // 2. Click-to-move e2-e4; the engine replies
@@ -73,6 +83,12 @@ async function restore(page, state) {
   await waitMoves(page, 2);
   await waitYourMove(page);
   console.log('after 1.e4:', await page.textContent('#info'));
+
+  // 2b. Live ratings: switched on mid-game, the moves so far get rated
+  await page.check('#liveRate');
+  await page.waitForFunction(() => /^1… \S+ is /.test(document.getElementById('pv').textContent), null, { timeout: 20000 });
+  console.log('live rating:', await page.textContent('#pv'));
+  await page.uncheck('#liveRate');
 
   // 3. Drag g1 to f3
   const a = await sq(page, 'g1').boundingBox(), b = await sq(page, 'f3').boundingBox();
@@ -222,8 +238,8 @@ async function restore(page, state) {
   // 12. Promotion picker (restored game: White plays bxa8=N)
   await restore(page, { moves: ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'g8f6'], color: 'w', level: 'beginner', defensive: true, flipped: false });
   await waitYourMove(page);
-  assert.strictEqual(await page.textContent('#eloOut'), (await page.getAttribute('#levels [data-level=beginner]', 'data-elo')) + ' Elo',
-                     'a level saved by an earlier version becomes its Elo');
+  assert.strictEqual(await page.textContent('#eloOut'), await page.getAttribute('#levels [data-level=beginner]', 'data-elo'),
+                     'a level name saved by an earlier version becomes its chess.com-feel rating');
   await sq(page, 'b7').click();
   await sq(page, 'a8').click();
   await page.waitForSelector('#promo:not([hidden])');
@@ -235,6 +251,12 @@ async function restore(page, state) {
   assert.ok((await label(page, 'a8')).includes('white knight'), 'promoted knight in review');
   await page.click('#navLast');
 
+  // 12b. An Elo chosen on the earlier Elo slider stays on the Real-feel scale
+  await restore(page, { moves: ['e2e4'], color: 'w', elo: 1600, defensive: true, flipped: false });
+  await waitYourMove(page);
+  assert.strictEqual(await page.getAttribute('#scaleReal', 'aria-pressed'), 'true');
+  assert.strictEqual(await page.textContent('#eloOut'), '1600 Elo');
+
   // 13. Game over card (restored: the player has just mated), See the board keeps it closed
   await restore(page, { moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'], color: 'w', level: 'full', defensive: true, flipped: false });
   await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
@@ -244,6 +266,16 @@ async function restore(page, state) {
   await page.click('#flip');
   assert.ok(await page.$eval('#result', (el) => el.hidden), 'card stays closed after a re-render');
   await page.click('#flip');
+
+  // 13a. A finished game can be explored before any review: move a piece from an earlier position
+  await page.click('#navFirst');
+  await page.waitForFunction(() => document.querySelectorAll('.sq.mine').length > 0, null, { timeout: 20000 });
+  await sq(page, 'e2').click();
+  await sq(page, 'e4').click();
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Exploring');
+  await page.waitForFunction(() => document.querySelectorAll('#elines .eline').length === 3, null, { timeout: 20000 });
+  await page.click('#live');
+  await page.click('#navLast');
 
   // 13b. Game review: TekoEngine rates every move of the finished game
   assert.ok(!(await page.$eval('#gr', (el) => el.hidden)), 'the review card shows once the game is over');

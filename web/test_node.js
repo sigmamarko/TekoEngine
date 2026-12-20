@@ -12,8 +12,8 @@ createTeko({ wasmBinary }).then((M) => {
  try {
   const init = M.cwrap('teko_init', 'string', []);
   const state = (moves) => JSON.parse(M.cwrap('teko_state', 'string', ['string'])(moves));
-  const think = (moves, ms, depth, def, elo = 0) =>
-    JSON.parse(M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number', 'number'])(moves, ms, depth, def, elo));
+  const think = (moves, ms, depth, def, elo = 0, human = -100) =>
+    JSON.parse(M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number', 'number', 'number'])(moves, ms, depth, def, elo, human));
 
   console.log('engine:', init());
 
@@ -94,6 +94,31 @@ createTeko({ wasmBinary }).then((M) => {
   assert.ok(weak.every((w) => state('').legal.some((m) => m.uci === w.best)), 'legal moves at 800 Elo');
   assert.ok(new Set(weak.map((w) => w.best)).size >= 3, 'varied moves at 800 Elo: ' + weak.map((w) => w.san).join(' '));
   assert.strictEqual(think('', 1000, 0, 1, 0).book, true, 'full strength still uses the book');
+
+  // The human-like move choice ("chess.com feel"): the lowest level goes by
+  // appearances and sometimes leaves its attacked queen; the top level does not
+  const queenHit = 'e2e4 d7d5 e4d5 d8d5 b1c3';
+  const low = [], high = [];
+  for (let i = 0; i < 16; i++) {
+    low.push(think(queenHit, 3000, 0, 1, 0, 0));
+    high.push(think(queenHit, 3000, 0, 1, 0, 100));
+  }
+  const legalHere = state(queenHit).legal.map((m) => m.uci);
+  assert.ok(low.concat(high).every((r) => r.ok && !r.book && legalHere.includes(r.best)), 'legal, book-free human-like moves');
+  assert.ok(low.some((r) => !r.best.startsWith('d5')), 'level 0 sometimes leaves its queen: ' + low.map((r) => r.san).join(' '));
+  assert.ok(high.every((r) => r.best.startsWith('d5')), 'level 100 saves its queen: ' + high.map((r) => r.san).join(' '));
+  assert.strictEqual(think(scholar, 3000, 0, 1, 0, 100).best, 'h5f7', 'level 100 mates in one');
+  // Against a lone king it plays to mate (here against the engine's best defence)
+  const lone = ('h2h4 g7g5 h4g5 d7d5 h1h7 a7a5 h7h8 c8h3 h8h3 f8h6 h3h6 f7f5 h6h5 b8c6 h5h4 e7e5 h4g4 b7b5 e2e4 d8d7 ' +
+                'f1b5 d7d6 b5c6 e8e7 c6a8 g8h6 g5h6 d5d4 e4f5 d6c5 g4d4 c5c4 d4c4 e7f6 c4c7 f6g5 c7a7 a5a4 a7a4 g5f6 ' +
+                'g2g4 e5e4 a4e4 f6g5').split(' ');
+  let st = state(lone.join(' '));
+  while (st.status === 'playing' && lone.length < 44 + 40) {
+    lone.push(st.turn === 'w' ? think(lone.join(' '), 3000, 0, 1, 0, 16).best : think(lone.join(' '), 0, 4, 1).best);
+    st = state(lone.join(' '));
+  }
+  assert.strictEqual(st.status, 'checkmate', `level 16 mates a lone king (${(lone.length - 44 + 1) >> 1} moves)`);
+  console.log(`level 16 mated a lone king in ${(lone.length - 44 + 1) >> 1} moves`);
 
   // A timed search from a middlegame position
   const mid = 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6';

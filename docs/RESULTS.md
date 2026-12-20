@@ -424,3 +424,175 @@ The page maps a game's accuracy to a rating by interpolating this table. The
   rarely finds an error, so accuracies bunch near 99.
 * **It is TekoEngine's scale.** The games were engine against engine. A
   human with the same accuracy need not have the same rating.
+
+## 9. Chess.com feel: human-like play at an online-rating number
+
+The page has two strength scales. **Real feel** is the measured engine scale
+of section 7. **Chess.com feel**, the default, plays like a person and puts
+a number on it that is meant to feel like an online rating.
+
+**Why a second scale.**
+
+* **Too strong for the number.** A player rated 800 to 1200 on chess.com
+  found the Real-feel levels about 600 Elo or more stronger than their
+  number. That fits section 7's caveat: Stockfish's limited levels are an
+  engine scale, calibrated against engines.
+* **Not human errors.** At Real feel the engine mostly plays sound moves and
+  loses through small slips. In the self-play games of section 8, Real 1000
+  made 0.3 blunders per player per game, and only 21% of the players
+  blundered at all.
+
+**The human-like move choice** (`human_move` in `web/teko_web.cpp`, level
+−50 to 100; x is the level divided by 100, and 0 below 0). Every legal move
+gets three values from the mover's side:
+
+* **glance:** the static evaluation after the move. It sees material and
+  piece activity but not the opponent's answers, so a piece left hanging
+  looks fine.
+* **quick:** a one-ply search with captures. It sees direct recaptures.
+* **deep:** a search of the 6 best moves within 2,000 × 250^x nodes (2,000
+  at level 0, 32,000 at 50, 500,000 at 100). The other moves take the lower
+  of their quick value and the sixth deep value.
+
+Like a person, it considers only some of the moves:
+
+* the 6 most natural-looking ones (the best glance values);
+* the 2 best at a quick look (material won or saved);
+* the deep search's best, more of them the stronger the level (6x,
+  rounded).
+
+Of these it plays the one with the highest (1 − x)² · glance +
+2x(1 − x) · quick + x² · deep, plus Gaussian noise of 15 + 50(1 − x)
+centipawns. Below level 0 the noise grows by 4 centipawns per level (100
+more at −25), and one more natural-looking move is considered per 2
+levels. Scores are capped at ±15 pawns, and a mate in n plies the searches
+see counts 20 pawns less n centipawns. The book is off.
+
+* **Level 0** goes by appearances: it takes material and develops to active
+  squares, and hangs pieces and walks into tactics.
+* **Level 50** weighs the three views equally: it sees recaptures and short
+  tactics, and misses longer ones.
+* **Level 100** is close to a node-limited search.
+
+Three rules came from looking at the first version's games:
+
+* **Only some moves considered.** The first version chose among all legal
+  moves. In quiet positions the noise outweighed the small differences
+  between natural and odd moves. In 23 games at the presets, 20 of the 46
+  first moves pushed a rook's or knight's pawn or put a knight on the rim
+  (1.h4, 1.g4, 1.Na3, 1…Nh6). With the filter, 18 of 120 did, in the 60
+  games below.
+* **Mates beat material.** A first version capped mates at 15 pawns too.
+  When it was already far ahead, every safe move looked the same, so it
+  moved at random.
+* **Against a lone king** it plays the engine's move (100,000 nodes). In the
+  first version's games at level 16, four of six reached 200 plies with one
+  side a queen or more up against a bare king. With this rule, 12 of 12
+  games at level 16 ended in mate, and at −25, 10 of 12 (one stalemate, one
+  repetition).
+
+**Measuring the levels** (`tools/human_feel.js`):
+
+* **Matches:** each level played a pilot, then a match against TekoEngine at
+  the measured Real-feel Elo nearest the pilot's estimate.
+  * Levels −25 to 40: two passes, each a 16-game pilot and 60 games.
+  * Level 50: two passes, of 40 and 60 games.
+  * Levels 60 to 90: one pass, an 8-game pilot and 30 or 40 games. Level 80
+    won its first match +25 =4 −1, against too weak an opponent, so it
+    played a second one.
+* **Below Real 450:** the opponent was the next stronger level already
+  measured, so those rows are chained.
+* **Conditions:** the browser build, two engine instances (no shared hash
+  table), the start position with colours alternating, and the levels'
+  randomness varying the games. A game still going after 200 plies was
+  adjudicated by a neutral analysis: a win at 5 pawns or more, otherwise a
+  draw.
+* **Fit:** each row is the maximum-likelihood fit to its matches. A chained
+  opponent counts at its own row's fit.
+
+| Level | Opponents | Results | Real-feel Elo [95% CI] |
+|---|---|---|---|
+| 90 | Real 2400 | +11 =10 −9 | 2423 [2299, 2548] |
+| 80 | Real 2050, Real 2200 | +25 =4 −1, +19 =12 −9 | 2328 [2233, 2422] |
+| 70 | Real 1850 | +25 =8 −7 | 2018 [1898, 2139] |
+| 60 | Real 1850 | +9 =7 −14 | 1792 [1665, 1918] |
+| 50 | Real 1400, Real 1600 | +19 =4 −17, +14 =8 −38 | 1437 [1364, 1510] |
+| 40 | Real 1300, Real 1300 | +34 =2 −24, +24 =5 −31 | 1309 [1247, 1371] |
+| 30 | Real 950, Real 1100 | +41 =1 −18, +28 =0 −32 | 1083 [1019, 1147] |
+| 20 | Real 600, Real 850 | +39 =4 −17, +25 =2 −33 | 771 [705, 838] |
+| 10 | Level 20, Real 500 | +10 =0 −50, +18 =6 −36 | 427 [352, 501] |
+| 5 | Level 10, level 10 | +8 =1 −51, +9 =3 −48 | 136 [51, 221] |
+| 0 | Level 5, level 5 | +9 =6 −45, +13 =8 −39 | −62 [−135, 10] |
+| −25 | Level 0, level 0 | +3 =6 −51, +3 =11 −46 | −407 [−502, −312] |
+
+* **Chained rows:** an interval leaves out the uncertainty of the row it was
+  measured against, so the errors add up towards −25.
+* **Noise between passes:** the two passes of one level differed by up to
+  about 100 Elo (level 40: 1358 and 1259), more in the chained rows. One
+  pass is only a rough guide.
+* **Earlier versions:** each of the three rules changed the strength, so
+  every level was measured again after them. The table is for the final
+  version.
+  * The move filter made levels 30 and up about 200 Elo stronger (level
+    70: 1803 without it, 2018 with it).
+  * Before the mate rules, games that neither side could win ended in
+    draws, so the weak levels were closer together. Level −25 drew 14 of
+    30 games against level 0 then, and 17 of 120 now.
+
+**The chess.com-feel mapping.** A chess.com-feel number C plays at the
+Real-feel Elo C − gap(C), and the page interpolates the level from the
+table above (`HUMAN_LEVELS` in `web/index.html`).
+
+* **The gap** is 650 up to C = 1200, then narrows in a straight line to 250
+  at C = 2400.
+  * The 650 comes from the player's report: the levels felt about 600 or
+    more stronger than their number.
+  * The narrowing above 1200 is an assumption, not a measurement.
+* **The presets:**
+
+| Preset | Chess.com feel | Plays at Real feel | Level |
+|---|---|---|---|
+| Beginner | 400 | −250 | −14 |
+| Casual | 800 | 150 | 5 |
+| Club | 1200 | 550 | 14 |
+| Strong | 1600 | 1083 | 30 |
+| Expert | 2000 | 1617 | 55 |
+| Full | – | full strength | – |
+
+**How it errs** (`tools/game_rating.js --human`): 12 self-play games per
+preset, reviewed as the page does. Each figure is per player per game, and
+both sides of each game count. The Real-feel rows come from the games of
+section 8.
+
+| Strength | Accuracy | Blunders | Mistakes | Misses | Inaccuracies | Players with a blunder |
+|---|---|---|---|---|---|---|
+| Beginner (400, level −14) | 70.0 | 2.6 | 1.8 | 1.0 | 2.2 | 83% |
+| Casual (800, level 5) | 75.8 | 2.2 | 1.5 | 0.5 | 1.7 | 88% |
+| Club (1200, level 14) | 81.0 | 0.8 | 0.8 | 0.2 | 1.7 | 67% |
+| Strong (1600, level 30) | 86.0 | 0.4 | 0.5 | 0.1 | 1.6 | 29% |
+| Expert (2000, level 55) | 90.3 | 0.1 | 0.6 | 0.0 | 1.9 | 8% |
+| Real 400 | 69.6 | 1.5 | 3.0 | 2.6 | 6.8 | 83% |
+| Real 800 | 78.5 | 1.0 | 1.3 | 1.1 | 5.6 | 67% |
+| Real 1200 | 80.9 | 0.7 | 1.0 | 0.8 | 3.8 | 46% |
+| Real 1600 | 89.7 | 0.0 | 0.5 | 0.3 | 2.9 | 4% |
+| Real 2000 | 92.1 | 0.0 | 0.3 | 0.1 | 2.0 | 0% |
+
+* **More blunders, fewer odd moves.** Casual blunders 2.2 times per player
+  per game, against 1.0 for Real 800, and makes 1.7 inaccuracies against
+  5.6. Its errors are hung pieces and missed threats, not strange moves.
+* **The blunders fade with the level:** 0.8 a game at Club, 0.4 at Strong
+  and 0.1 at Expert.
+* **Every game finished** before 200 plies: 55 in mate, 4 by repetition and
+  1 for lack of material.
+
+**Caveats.**
+
+* **Not an official rating.** No published mapping between an engine scale
+  and chess.com ratings was found. The anchor is one player's report, and
+  the gap is a single, easily changed function (`cfGap` in the page).
+* **A simple model of a person.** It has no opening knowledge, clock or
+  mood. Its errors come from looking too briefly, not from misjudging a
+  position.
+* **The game rating** in the review still comes from section 8's
+  engine-scale table. On the Chess.com-feel scale the page adds the same
+  gap to it.

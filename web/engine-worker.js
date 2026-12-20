@@ -11,7 +11,7 @@ createTeko()
       init: M.cwrap('teko_init', 'string', []),
       newGame: M.cwrap('teko_new_game', null, []),
       state: M.cwrap('teko_state', 'string', ['string']),
-      think: M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number', 'number']),
+      think: M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number', 'number', 'number']),
       analyse: M.cwrap('teko_analyse', 'string', ['string', 'number', 'number']),
     };
     postMessage({ type: 'ready', version: api.init() });
@@ -29,7 +29,8 @@ onmessage = (e) => {
     if (cmd === 'newGame') api.newGame();
     else if (cmd === 'state') result = JSON.parse(api.state(args.moves));
     else if (cmd === 'think')
-      result = JSON.parse(api.think(args.moves, args.movetime || 0, args.depth || 0, args.defensive ? 1 : 0, args.elo || 0));
+      result = JSON.parse(api.think(args.moves, args.movetime || 0, args.depth || 0, args.defensive ? 1 : 0, args.elo || 0,
+                                    args.human === undefined || args.human === null ? -100 : args.human));
     else if (cmd === 'analyse') result = JSON.parse(api.analyse(args.moves, args.nodes || 200000, args.lines || 1));
     postMessage({ id, result });
   } catch (err) {

@@ -96,18 +96,45 @@ the link can open it.
 * **Settings**:
   * **You play** picks your colour. When you play Black, the engine moves
     first.
-  * **Strength** is a slider from 400 to 2,950 Elo in steps of 50, with
-    full strength at its top end.
-    * Beginner (600), Casual (1000), Club (1600), Strong (2200) and Full are
-      presets.
-    * Below full strength the engine searches only a limited number of
-      positions and now and then picks a weaker move. It takes a moment
-      before moving, as a player would.
-    * The Elo figures were measured in games against Stockfish's rated levels
-      ([docs/RESULTS.md](docs/RESULTS.md), section 7).
-    * Full thinks for 3 seconds a move.
+  * **Strength** has two scales, each with its own slider, presets and
+    remembered setting.
+    * **Chess.com feel** is the default. Its numbers are meant to feel like
+      online players of that rating.
+      * The slider runs from 400 to 2,400, plus Full.
+      * Presets: Beginner (400), Casual (800), Club (1200), Strong (1600),
+        Expert (2000) and Full.
+      * It plays like a person: natural moves, but it grabs material, hangs
+        pieces and misses tactics at the lower levels.
+      * The numbers are an estimate anchored on a player's feedback, not an
+        official rating ([docs/RESULTS.md](docs/RESULTS.md), section 9).
+    * **Real feel** is the measured engine scale.
+      * The slider runs from 400 to 2,950 Elo, plus Full.
+      * Presets: Beginner (600), Casual (1000), Club (1600), Strong (2200)
+        and Full.
+      * Below full strength it searches less and now and then picks a weaker
+        move.
+      * The Elo figures were measured against Stockfish's rated levels
+        (section 7).
+    * Below full strength the engine takes a moment before moving, as a
+      player would. Full thinks for 3 seconds a move.
   * **Defensive mode** turns the defensive layer on or off. Off gives the
     neutral engine.
+  * **Rate moves as you play** rates every move during the game, yours and
+    TekoEngine's, with the review's rules. A badge appears on the board, a
+    mark in the move list, and a line on what the move was ("12… Nxe5?? is a
+    blunder. Best was d5."). Each new position is analysed as it arrives;
+    your move is checked before the engine starts thinking.
+* **After a game:** move any piece to explore from any position of a
+  finished game, with or without a review. The engine's three best lines and
+  its evaluation follow your line, and **Back to the game** returns.
+* **Animation:**
+  * Pieces slide for a time that depends on the distance, and a captured
+    piece fades as the capturing piece lands.
+  * The last move, a check and new rating badges and arrows animate in.
+  * **Flip** glides every piece to its new square.
+  * A win ends in confetti. A retried move makes the board glow when right
+    and shake when wrong.
+  * All of this follows the system's reduced-motion setting.
 * The bar beside the board shows the engine's evaluation from White's side,
   and the panel shows the line it expects.
 * The game and the settings are remembered in your browser.
@@ -279,6 +306,23 @@ follows the same order.
     * **Checks:** at 1,600 and 2,400 Elo the engine scored 54% and 48%
       against Stockfish set to the same Elo. The calibration and checks took
       1,696 games.
+11. **Human-like play (Chess.com feel).** A player rated 800 to 1200 on
+    chess.com found the measured levels about 600 Elo too strong for their
+    numbers, so the page got a second scale.
+    * **The model** rates each move three ways: a glance (the static
+      evaluation after it), a quick one-ply look and a deeper search. Like a
+      person, it considers only some moves: the natural-looking ones, those
+      that win or save material and, at higher levels, the deep search's
+      best. Weak levels go by the glance, so they grab material and hang
+      pieces.
+    * **Calibration:** levels −25 to 90 played TekoEngine's measured levels,
+      or a stronger level below 450, in 1,406 games. A chess.com-feel number
+      plays 650 Elo below the same Real-feel number up to 1,200, narrowing
+      to 250 at 2,400. That gap comes from the player's report, not from an
+      official mapping ([docs/RESULTS.md](docs/RESULTS.md), section 9).
+    * **Three fixes came from reading its games:** odd openings (1.h4,
+      1…Nh6), random moves when far ahead, and no mate against a lone
+      king. Each was fixed and the levels measured again.
 
 ## Results
 

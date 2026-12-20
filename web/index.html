@@ -59,7 +59,7 @@ main{display:grid;grid-template-columns:minmax(0,620px) 340px;gap:24px;justify-c
 .frame{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:12px;border-radius:16px;background:repeating-linear-gradient(97deg,rgba(255,255,255,.04) 0 2px,transparent 2px 6px,rgba(0,0,0,.05) 6px 8px,transparent 8px 13px),linear-gradient(155deg,#61402a,#43291a 55%,#331e11);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(0,0,0,.3),0 24px 48px rgba(0,0,0,.4)}
 @container (max-width:470px){.frame{padding:7px;gap:6px;grid-template-columns:9px minmax(0,1fr);border-radius:11px}}
 .evalbar{position:relative;border-radius:5px;overflow:hidden;background:#24211f;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
-#evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f1e6;transition:height .5s ease}
+#evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f1e6;transition:height .65s cubic-bezier(.2,.8,.2,1)}
 .flipped #evalfill{top:0;bottom:auto}
 .boardwrap{position:relative;border-radius:4px;box-shadow:0 0 0 2px rgba(0,0,0,.4);transition:box-shadow .2s}
 .review .boardwrap{box-shadow:0 0 0 3px var(--gold)}
@@ -191,6 +191,23 @@ aside{display:grid;gap:14px}
 .pill{display:inline-block;min-width:3.4em;text-align:center;padding:1px 8px;border-radius:999px;background:var(--q);color:#1d1608;font-weight:700;font-size:13px}
 .pill.none{background:transparent;color:var(--muted);font-weight:400}
 .grretry{margin-top:12px}
+/* animations: fresh highlights, rating badges, arrows, cards, celebrations */
+.sq.l.last.fresh{animation:lastl .35s ease-out}.sq.d.last.fresh{animation:lastd .35s ease-out}
+@keyframes lastl{from{background:var(--light)}}@keyframes lastd{from{background:var(--dark)}}
+.sq.check.fresh::before{animation:checkpulse .7s ease-out}
+@keyframes checkpulse{0%{opacity:0;transform:scale(.5)}55%{opacity:1;transform:scale(1.12)}100%{transform:scale(1)}}
+.sq .badge.pop{animation:badgepop .42s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes badgepop{0%{transform:scale(0) rotate(-25deg);opacity:0}100%{transform:none;opacity:1}}
+#arrows g.fresh{animation:arrowin .25s ease-out}
+@keyframes arrowin{from{opacity:0}}
+.card,.elines:not([hidden]),.altacts:not([hidden]){animation:cardin .32s ease-out both}
+@keyframes cardin{from{opacity:0;transform:translateY(6px)}}
+.mv .nag.pop{display:inline-block;animation:badgepop .35s cubic-bezier(.3,1.6,.5,1) both}
+.confetti{position:absolute;left:50%;top:42%;width:8px;height:13px;border-radius:2px;pointer-events:none;z-index:30}
+.boardwrap.ok{animation:okglow .7s ease-out}
+@keyframes okglow{40%{box-shadow:0 0 0 4px #7fd36b,0 0 26px #7fd36b}}
+.boardwrap.no{animation:nope .4s ease-in-out}
+@keyframes nope{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .label{display:block;font-size:14px;font-weight:600;color:var(--muted);margin:14px 0 6px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seg button{display:flex;align-items:center;justify-content:center;gap:6px}
@@ -199,11 +216,15 @@ aside{display:grid;gap:14px}
 .levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .levels button{grid-column:span 2;padding:0 4px;font-size:14px}
 .levels button:nth-child(n+4){grid-column:span 3}
+.levels.six button,.levels.six button:nth-child(n+4){grid-column:span 2}
+.scaleseg{margin:0 0 8px}
+.scaleseg button{min-height:38px;font-size:14px;padding:0 6px;white-space:nowrap}
 .lvlhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 #eloOut{font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
 .elo{display:block;width:100%;height:28px;margin:0 0 8px;accent-color:var(--accent);cursor:pointer}
 .lvldesc{margin:8px 0 16px;color:var(--muted);font-size:14px;line-height:1.45}
 .toggle{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.toggle+.toggle{margin-top:14px}
 .toggle input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:#0c2219;border:1px solid var(--line);position:relative;margin:0;cursor:pointer}
 .toggle input::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#9db3a5;transition:transform .2s}
 .toggle input:checked{background:var(--accent);border-color:var(--accent)}
@@ -320,12 +341,17 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         <button id="asBlack" aria-pressed="false"><svg class="pc b" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>Black</button>
       </div>
       <div class="lvlhead"><span class="label" id="levelLabel">Strength</span><output id="eloOut" for="elo"></output></div>
+      <div class="seg scaleseg" role="group" aria-label="Rating scale"><button id="scaleCf" aria-pressed="true">Chess.com feel</button><button id="scaleReal" aria-pressed="false">Real feel</button></div>
       <input type="range" class="elo" id="elo" aria-labelledby="levelLabel">
       <div class="levels" id="levels" role="radiogroup" aria-labelledby="levelLabel"></div>
       <p class="lvldesc" id="lvlDesc"></p>
       <label class="toggle">
         <input type="checkbox" id="defensive" checked>
         <span><b>Defensive mode</b><small>Values a draw at +0.40, steers toward drawish positions when it stands worse, and weighs danger to its own king 75% more than danger to yours, so its evaluation leans cautious. Switch off for the neutral engine.</small></span>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="liveRate">
+        <span><b>Rate moves as you play</b><small>Rates every move during the game, yours and TekoEngine's, the way the review does: a badge on the board, a mark in the move list and a line on what it was.</small></span>
       </label>
       <button class="primary wide" id="newGame">New game</button>
     </section>
@@ -359,17 +385,43 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 {
   const KEY = 'teko-play-v1';
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-  // Strength: an Elo on Stockfish's limited-strength scale, as measured for the
-  // engine's strength limit (docs/RESULTS.md), or 0 for full strength. The
-  // slider runs from ELO_MIN to ELO_FULL, whose top step is full strength.
-  const ELO_MIN = 400, ELO_FULL = 3000, ELO_STEP = 50, FULL_MS = 3000;
-  const PRESETS = [
-    { id: 'beginner', name: 'Beginner', elo: 600 },
-    { id: 'casual', name: 'Casual', elo: 1000 },
-    { id: 'club', name: 'Club', elo: 1600 },
-    { id: 'strong', name: 'Strong', elo: 2200 },
-    { id: 'full', name: 'Full', elo: 0 },
-  ];
+  // Strength, on one of two scales (S.scale), 0 meaning full strength on both:
+  //   real  "Real feel": an Elo on Stockfish's limited-strength scale, as
+  //         measured for the engine's strength limit (docs/RESULTS.md, section 7);
+  //   cf    "Chess.com feel": a rating meant to feel like an online player of
+  //         that rating, played with the human-like move choice; rating C
+  //         plays at Real-feel strength C - gap(C) (section 9).
+  // Each slider's top step is full strength.
+  const FULL_MS = 3000;
+  const SCALES = {
+    real: { min: 400, full: 3000, step: 50, presets: [
+      { id: 'beginner', name: 'Beginner', elo: 600 }, { id: 'casual', name: 'Casual', elo: 1000 },
+      { id: 'club', name: 'Club', elo: 1600 }, { id: 'strong', name: 'Strong', elo: 2200 }, { id: 'full', name: 'Full', elo: 0 }] },
+    cf: { min: 400, full: 2450, step: 50, presets: [
+      { id: 'beginner', name: 'Beginner', elo: 400 }, { id: 'casual', name: 'Casual', elo: 800 },
+      { id: 'club', name: 'Club', elo: 1200 }, { id: 'strong', name: 'Strong', elo: 1600 },
+      { id: 'expert', name: 'Expert', elo: 2000 }, { id: 'full', name: 'Full', elo: 0 }] },
+  };
+  // Chess.com feel: how far below its Real-feel number a rating plays (650 up
+  // to 1200, narrowing to 250 at 2400; docs/RESULTS.md, section 9), and the
+  // human-like level (0-100) whose measured Real-feel strength matches.
+  const cfGap = (c) => (c <= 1200 ? 650 : c >= 2400 ? 250 : 650 - ((c - 1200) * 400) / 1200);
+  const cfToReal = (c) => c - cfGap(c);
+  const realToCf = (r) => (r <= 550 ? r + 650 : r >= 2150 ? r + 250 : ((r + 1050) * 3) / 4);
+  // [level, measured Real-feel Elo], rising (docs/RESULTS.md, section 9)
+  const HUMAN_LEVELS = [[-25, -407], [0, -62], [5, 136], [10, 427], [20, 771], [30, 1083], [40, 1309],
+    [50, 1437], [60, 1792], [70, 2018], [80, 2328], [90, 2423]];
+  function humanLevel(c) {
+    const t = cfToReal(c), L = HUMAN_LEVELS;
+    if (t <= L[0][1]) return L[0][0];
+    for (let i = 1; i < L.length; i++) {
+      if (t <= L[i][1]) {
+        const [l0, e0] = L[i - 1], [l1, e1] = L[i];
+        return Math.round(l0 + ((t - e0) * (l1 - l0)) / (e1 - e0)) || 0;
+      }
+    }
+    return L[L.length - 1][0];
+  }
   const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
   const FULL_SET = { p: 8, n: 2, b: 2, r: 2, q: 1 };
@@ -397,11 +449,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const boardEl = $('board');
 
   const S = {
-    moves: [], color: 'w', flipped: false, elo: 0, defensive: true, sound: true, resigned: '',
+    moves: [], color: 'w', flipped: false, scale: 'cf', cf: 0, elo: 0, defensive: true, sound: true, resigned: '',
     st: null, sel: null, busy: false, ready: false, failed: '', info: null, evalWhite: null,
     closed: null, view: null, hint: null, hinting: false, thinkStart: 0, thinkMs: 0, premove: null,
     review: null,  // the game review: {key, nodes, plies, done}, see "game review" below
-    alt: null, pos: null, retry: null,  // exploring and retrying on the board of a reviewed game
+    alt: null, pos: null, retry: null,  // exploring and retrying on the board of a finished game
+    liveRate: false,                     // rate moves during the game
   };
 
   // ---- saved game and settings (same key and fields as earlier versions) ----
@@ -410,10 +463,15 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (d) {
       if (Array.isArray(d.moves)) S.moves = d.moves.filter((m) => typeof m === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m));
       if (d.color === 'w' || d.color === 'b') S.color = d.color;
-      const preset = PRESETS.find((p) => p.id === d.level);
-      if (d.elo === 0 || (Number.isInteger(d.elo) && d.elo >= ELO_MIN && d.elo < ELO_FULL && d.elo % ELO_STEP === 0)) S.elo = d.elo;
-      else if (preset) S.elo = preset.elo;  // saved by an earlier version
+      const ok = (sc, v) => v === 0 || (Number.isInteger(v) && v >= sc.min && v < sc.full && v % sc.step === 0);
+      if (ok(SCALES.real, d.elo)) S.elo = d.elo;
+      if (ok(SCALES.cf, d.cf)) S.cf = d.cf;
+      const preset = SCALES.cf.presets.find((p) => p.id === d.level);
+      if (d.scale === 'cf' || d.scale === 'real') S.scale = d.scale;
+      else if (d.elo > 0 && ok(SCALES.real, d.elo)) S.scale = 'real';  // set on the Elo slider of an earlier version
+      else if (preset) S.cf = preset.elo;                                // a level name from an older version
       if (typeof d.defensive === 'boolean') S.defensive = d.defensive;
+      if (typeof d.liveRate === 'boolean') S.liveRate = d.liveRate;
       if (typeof d.sound === 'boolean') S.sound = d.sound;
       if (d.resigned === 'w' || d.resigned === 'b') S.resigned = d.resigned;
       S.flipped = typeof d.flipped === 'boolean' ? d.flipped : S.color === 'b';
@@ -421,7 +479,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   } catch (e) {}
   const save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, elo: S.elo, defensive: S.defensive,
+      localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, scale: S.scale, cf: S.cf, elo: S.elo, defensive: S.defensive, liveRate: S.liveRate,
                                                  flipped: S.flipped, sound: S.sound, resigned: S.resigned }));
     } catch (e) {}
   };
@@ -480,10 +538,27 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const history = () => (S.st ? S.st.history.slice(0, S.moves.length) : []);
   const shownN = () => (S.view === null ? S.moves.length : Math.min(S.view, S.moves.length));
   const reviewing = () => S.view !== null && S.view < S.moves.length;
-  const strengthName = () => (S.elo ? `${S.elo} Elo` : 'Full strength');
-  const strengthDesc = () => (S.elo
-    ? `Plays at about ${S.elo} Elo on Stockfish's rating scale: it thinks briefly and now and then picks a weaker move.`
-    : 'Thinks for 3 seconds a move: its full strength, about 3,100 Elo.');
+  const scaleOf = () => SCALES[S.scale];
+  const strengthVal = () => (S.scale === 'cf' ? S.cf : S.elo);
+  const strengthName = () => {
+    const v = strengthVal();
+    return !v ? 'Full strength' : S.scale === 'cf' ? `${v} · chess.com feel` : `${v} Elo · real feel`;
+  };
+  const strengthDesc = () => {
+    const v = strengthVal();
+    if (!v) return 'Thinks for 3 seconds a move: its full strength, about 3,100 Elo.';
+    if (S.scale === 'real') return `Plays at about ${v} Elo on Stockfish's rating scale: it thinks briefly and now and then picks a weaker move.`;
+    const style = v <= 1000 ? 'natural-looking moves, but it hangs pieces and misses threats'
+      : v <= 1600 ? 'sensible moves, with the odd blunder and missed tactic'
+      : 'solid moves that still miss a deeper tactic now and then';
+    return `Meant to feel like an online player rated about ${v} on chess.com: ${style}, as people at that level do. An estimate, not an official rating.`;
+  };
+  // What the engine is asked to play: a Real-feel Elo, or a human-like level.
+  const engineArgs = () => {
+    const v = strengthVal();
+    if (!v) return { elo: 0, human: -100 };
+    return S.scale === 'cf' ? { elo: 0, human: humanLevel(v) } : { elo: v, human: -100 };
+  };
   const closeKey = () => S.moves.join(' ') + '|' + S.resigned;
   function result() {
     if (S.resigned) {
@@ -641,21 +716,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const pos = pm ? withPremove(real, pm) : real;
     const seq = S.alt ? posMoves() : S.moves.slice(0, n);
     const last = seq.length ? seq[seq.length - 1] : '';
+    const changed = seq.join(' ') !== shown.key;  // a new position: its highlights animate in
     const check = S.alt ? posFresh() && S.pos.st.check : live ? fresh() && S.st.check : /[+#]$/.test(history()[n - 1] || '');
     const kingIdx = check ? real.indexOf(turnAfter(n) === 'w' ? 'K' : 'k') : -1;
     const interactive = myTurn() || canPremove();
     if (S.sel && (!interactive || !isMine(real[sqIdx(S.sel)]))) S.sel = null;
     const targets = S.sel ? targetsFor(S.sel) : [];
     const rated = S.alt ? null : rating(n), badgeSq = rated && RATINGS[rated.g].badge ? last.slice(2, 4) : '';
+    const badgePop = badgeNew(badgeSq ? `${n}:${rated.g}:${last}` : '');
     let html = '';
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
         const r = S.flipped ? row : 7 - row, f = S.flipped ? 7 - col : col, i = r * 8 + f, name = sqName(i), p = pos[i];
         const cls = ['sq', (r + f) % 2 ? 'l' : 'd'];
         if (pm && (name === pm.from || name === pm.to)) cls.push('pre');
-        else if (last && (name === last.slice(0, 2) || name === last.slice(2, 4))) cls.push('last');
+        else if (last && (name === last.slice(0, 2) || name === last.slice(2, 4))) cls.push('last', ...(changed ? ['fresh'] : []));
         if (name === S.sel) cls.push('sel');
-        if (i === kingIdx) cls.push('check');
+        if (i === kingIdx) cls.push('check', ...(changed ? ['fresh'] : []));
         if (targets.includes(name)) cls.push(p ? 'cap' : 'tgt');
         if (interactive && isMine(p)) cls.push('mine');
         const mk = marks.squares.get(name);
@@ -665,7 +742,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
           (col === 0 ? `<span class="rk">${r + 1}</span>` : '') +
           (row === 7 ? `<span class="fl">${FILES[f]}</span>` : '') +
           (p ? pieceSvg(p) : '') +
-          (name === badgeSq ? `<span class="badge q-${rated.g}" aria-hidden="true">${RATINGS[rated.g].badge}</span>` : '') + '</div>';
+          (name === badgeSq ? `<span class="badge q-${rated.g}${badgePop ? ' pop' : ''}" aria-hidden="true">${RATINGS[rated.g].badge}</span>` : '') + '</div>';
       }
     }
     boardEl.innerHTML = html;
@@ -700,27 +777,80 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       const r = from[1];
       pairs.push(sqIdx(to) > sqIdx(from) ? ['h' + r, 'f' + r] : ['a' + r, 'd' + r]);
     }
-    for (const [a, b] of pairs) backward ? slide(b, a) : slide(a, b);
+    let ms = 0;
+    for (const [a, b] of pairs) ms = Math.max(ms, backward ? slide(b, a) : slide(a, b));
     if (backward) return;
-    if (before[sqIdx(to)]) fade(to, before[sqIdx(to)]);
-    else if (p && p.toUpperCase() === 'P' && from[0] !== to[0]) fade(to[0] + from[1], before[sqIdx(to[0] + from[1])]);
+    if (before[sqIdx(to)]) fade(to, before[sqIdx(to)], ms * 0.55);
+    else if (p && p.toUpperCase() === 'P' && from[0] !== to[0]) fade(to[0] + from[1], before[sqIdx(to[0] + from[1])], ms * 0.55);
   }
+  // Slides the piece now on square b from square a; longer moves take a
+  // little longer. Returns the duration in milliseconds.
   function slide(a, b) {
     const ea = boardEl.querySelector(`[data-sq="${a}"]`), eb = boardEl.querySelector(`[data-sq="${b}"]`);
-    const pc = eb && eb.querySelector('.pc');
-    if (!ea || !pc) return;
+    const pc = eb && eb.querySelector('.pc:not(.gone)');
+    if (!ea || !pc) return 0;
     const ra = ea.getBoundingClientRect(), rb = eb.getBoundingClientRect();
+    const dx = ra.left - rb.left, dy = ra.top - rb.top, squares = Math.hypot(dx, dy) / Math.max(1, rb.width);
+    const ms = Math.round(Math.min(300, 120 + 26 * squares));
     pc.classList.add('moving');
-    pc.style.transition = 'none';
-    pc.style.transform = `translate(${ra.left - rb.left}px,${ra.top - rb.top}px)`;
-    pc.getBoundingClientRect();
-    pc.style.transition = '';
-    pc.style.transform = '';
-    setTimeout(() => pc.classList.remove('moving'), 260);
+    const anim = pc.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'translate(0,0)' }],
+                            { duration: ms, easing: 'cubic-bezier(.2,.75,.25,1)' });
+    anim.onfinish = anim.oncancel = () => pc.classList.remove('moving');
+    return ms;
   }
-  function fade(sq, piece) {
+  // A captured piece stays until the capturing piece arrives, then fades out.
+  function fade(sq, piece, delay) {
     const el = boardEl.querySelector(`[data-sq="${sq}"]`);
-    if (el && piece) el.insertAdjacentHTML('afterbegin', pieceSvg(piece, ' gone'));
+    if (!el || !piece) return;
+    el.insertAdjacentHTML('afterbegin', pieceSvg(piece, ' gone'));
+    el.querySelector('.pc.gone').style.animationDelay = Math.round(delay || 0) + 'ms';
+  }
+  // Rating badges pop in once, when they first appear for a move.
+  let lastBadge = '';
+  const badgeNew = (key) => { const fresh = key !== lastBadge; lastBadge = key; return fresh; };
+  // The board turns around with every piece gliding to its new place.
+  function flipBoard() {
+    const from = new Map();
+    if (!motionOff.matches) {
+      for (const el of boardEl.querySelectorAll('.sq')) {
+        const pc = el.querySelector('.pc:not(.gone)');
+        if (pc) from.set(el.dataset.sq, pc.getBoundingClientRect());
+      }
+    }
+    S.flipped = !S.flipped;
+    save();
+    renderAll();
+    for (const [sq, r0] of from) {
+      const pc = sqEl(sq) && sqEl(sq).querySelector('.pc:not(.gone)');
+      if (!pc) continue;
+      const r1 = pc.getBoundingClientRect();
+      pc.animate([{ transform: `translate(${r0.left - r1.left}px,${r0.top - r1.top}px)` }, { transform: 'translate(0,0)' }],
+                 { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    }
+  }
+  // Confetti over the result card when you win.
+  function celebrate() {
+    if (motionOff.matches) return;
+    const host = $('result'), colors = ['#ff8a5c', '#ffd24d', '#7fd36b', '#63a4f4', '#f4f1e6', '#2fd0b5'];
+    for (let i = 0; i < 36; i++) {
+      const c = document.createElement('i');
+      c.className = 'confetti';
+      c.style.background = colors[i % colors.length];
+      host.appendChild(c);
+      const a = Math.random() * Math.PI * 2, d = 110 + Math.random() * 190;
+      c.animate([
+        { transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d + 90}px)) rotate(${(Math.random() - 0.5) * 900}deg)`, opacity: 0 },
+      ], { duration: 1100 + Math.random() * 600, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => c.remove();
+    }
+  }
+  // A quick glow (right) or shake (wrong) of the board, for retries.
+  function flash(kind) {
+    const w = boardEl.closest('.boardwrap');
+    w.classList.remove('ok', 'no');
+    void w.offsetWidth;
+    w.classList.add(kind);
+    setTimeout(() => w.classList.remove(kind), 800);
   }
 
   const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -730,7 +860,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   };
   // An arrow between square centres, in board units (the overlay is 8 x 8).
   // Knight moves get an L-shaped arrow: the long leg first.
-  function arrowSvg(from, to, color) {
+  function arrowSvg(from, to, color, cls) {
     const [x1, y1] = centre(from), [x2, y2] = centre(to);
     const adx = Math.abs(x2 - x1), ady = Math.abs(y2 - y1);
     const pts = [[x1, y1]];
@@ -739,19 +869,22 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const len = Math.hypot(x2 - px, y2 - py), ux = (x2 - px) / len, uy = (y2 - py) / len;
     const tx = x2 - ux * 0.1, ty = y2 - uy * 0.1, bx = tx - ux * 0.42, by = ty - uy * 0.42, nx = -uy * 0.28, ny = ux * 0.28;
     pts.push([bx, by]);
-    return `<g opacity=".82"><polyline points="${pts.map(([x, y]) => r3(x) + ',' + r3(y)).join(' ')}" fill="none" stroke="${color}" ` +
+    return `<g opacity=".82"${cls ? ` class="${cls}"` : ''}><polyline points="${pts.map(([x, y]) => r3(x) + ',' + r3(y)).join(' ')}" fill="none" stroke="${color}" ` +
       `stroke-width=".19" stroke-linejoin="round"/><polygon points="${r3(tx)},${r3(ty)} ${r3(bx + nx)},${r3(by + ny)} ${r3(bx - nx)},${r3(by - ny)}" fill="${color}"/></g>`;
   }
+  let drawnArrows = new Set();  // arrows already on the board: only new ones fade in
   function renderArrows() {
-    const h = S.hint;
-    let html = '';
-    if (h && h.key === S.moves.join(' ') && !reviewing() && !over()) html += arrowSvg(h.uci.slice(0, 2), h.uci.slice(2, 4), HINT_ARROW);
-    const n = shownN(), rated = S.alt ? null : rating(n), before = rated ? reviewDone().plies[n - 1] : null;
-    if (rated && !GOOD.includes(rated.g) && before.best) html += arrowSvg(before.best.slice(0, 2), before.best.slice(2, 4), BETTER_ARROW);
+    const h = S.hint, list = [];
+    if (h && h.key === S.moves.join(' ') && !reviewing() && !over()) list.push([h.uci, HINT_ARROW]);
+    const n = shownN(), rv = reviewDone(), rated = S.alt || !rv ? null : rating(n), before = rated ? rv.plies[n - 1] : null;
+    if (rated && !GOOD.includes(rated.g) && before.best) list.push([before.best, BETTER_ARROW]);
     const top = S.alt && S.alt.mode === 'explore' ? linesCache.get(posKey()) : null;
-    if (top && top.ok && !top.terminal && top.best) html += arrowSvg(top.best.slice(0, 2), top.best.slice(2, 4), HINT_ARROW);
-    for (const [k, c] of marks.arrows) html += arrowSvg(k.slice(0, 2), k.slice(2, 4), c);
+    if (top && top.ok && !top.terminal && top.best) list.push([top.best, HINT_ARROW]);
+    for (const [k, c] of marks.arrows) list.push([k, c]);
+    const keys = new Set(list.map(([m, c]) => m.slice(0, 4) + c));
+    let html = list.map(([m, c]) => arrowSvg(m.slice(0, 2), m.slice(2, 4), c, drawnArrows.has(m.slice(0, 4) + c) ? '' : 'fresh')).join('');
     if (rdrag && rdrag.to !== rdrag.from) html += arrowSvg(rdrag.from, rdrag.to, ARROW[rdrag.mod]);
+    drawnArrows = keys;
     $('arrows').innerHTML = html;
   }
 
@@ -781,7 +914,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         return `<div class="ava you ${c}">${pieceSvg(c === 'w' ? 'K' : 'k')}</div>` +
           `<div class="who"><b>You</b><small>${c === 'w' ? 'White' : 'Black'}</small></div><div class="caps">${taken(c)}</div>`;
       }
-      const sub = S.busy ? 'Thinking…' : (S.elo ? `${S.elo} Elo` : 'Full strength') + (S.defensive ? ' · defensive' : ' · neutral');
+      const sub = S.busy ? 'Thinking…' : strengthName() + (S.defensive ? ' · defensive' : ' · neutral');
       return '<div class="ava eng"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg></div>' +
         `<div class="who"><b>TekoEngine</b><small>${sub}</small></div><div class="caps">${taken(c)}</div>${progress()}`;
     };
@@ -820,7 +953,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (reviewDone()) { explainMove(status, info, pv); return; }
     if (reviewing()) {
       status.textContent = S.view ? `Move ${moveLabel(S.view)}` : 'Start position';
-      info.textContent = 'You are looking at an earlier position. Click the board to go back to the game.';
+      info.textContent = over() ? 'An earlier position of the game: move a piece to explore from here.'
+        : 'You are looking at an earlier position. Click the board to go back to the game.';
       return;
     }
     if (res) status.textContent = res.title;
@@ -837,15 +971,25 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         : `TekoEngine played ${r.san} · depth ${r.depth} · ${fmtNodes(r.nodes)} positions` + (S.evalWhite ? ` · ${fmtEval(S.evalWhite)}` : '');
       if (!r.book && r.pv.length > 1) pv.textContent = 'Expected line: ' + r.pv.join(' ');
     } else if (!res && !S.moves.length && S.color === 'w') info.textContent = 'You have White. Make the first move.';
+    if (S.liveRate && !res && S.moves.length) {  // the last move's rating, during the game
+      const n = S.moves.length, lr = liveRatings(), x = lr && lr.grades[n];
+      if (x) {
+        const prev = lr.plies[n - 1], G = RATINGS[x.g];
+        pv.textContent = `${moveLabel(n)}${x.g === 'miss' ? G.badge : G.nag} is ${G.word}` + (GOOD.includes(x.g) ? '.' : `. Best was ${prev.san}.`);
+      } else pv.textContent = `Rating ${moveLabel(n)}…`;
+    }
   }
 
+  const shownNags = new Set();  // move-list marks already shown (each pops in once)
   function renderMoves() {
     const h = history(), n = shownN();
     const btn = (i) => {
       const r = rating(i + 1), nag = r ? (r.g === 'miss' ? RATINGS.miss.badge : RATINGS[r.g].nag) : '';
+      const mk = `${i}:${S.moves[i]}:${r ? r.g : ''}`, popNag = !!nag && !shownNags.has(mk);
+      if (nag) shownNags.add(mk);
       return `<button class="mv${i + 1 === n ? ' cur' : ''}${r ? ' q-' + r.g : ''}" data-ply="${i + 1}"` +
         (i + 1 === n ? ' aria-current="true"' : '') + (r ? ` aria-label="${esc(h[i])}, ${RATINGS[r.g].name.toLowerCase()}"` : '') +
-        `>${esc(h[i])}${nag ? `<i class="nag">${nag}</i>` : ''}</button>`;
+        `>${esc(h[i])}${nag ? `<i class="nag${popNag ? ' pop' : ''}">${nag}</i>` : ''}</button>`;
     };
     let html = '';
     for (let i = 0; i < h.length; i += 2) html += `<span class="n">${i / 2 + 1}.</span>` + btn(i) + (i + 1 < h.length ? btn(i + 1) : '<span></span>');
@@ -861,12 +1005,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   function renderControls() {
     $('asWhite').setAttribute('aria-pressed', S.color === 'w');
     $('asBlack').setAttribute('aria-pressed', S.color === 'b');
-    for (const b of $('levels').children) b.setAttribute('aria-checked', +b.dataset.elo === S.elo);
-    if (document.activeElement !== $('elo')) $('elo').value = S.elo || ELO_FULL;
+    const sc = scaleOf(), v = strengthVal(), lv = $('levels');
+    $('scaleCf').setAttribute('aria-pressed', S.scale === 'cf');
+    $('scaleReal').setAttribute('aria-pressed', S.scale === 'real');
+    if (lv.dataset.scale !== S.scale) {  // the presets of the chosen scale
+      lv.innerHTML = sc.presets.map((p) =>
+        `<button role="radio" aria-checked="false" data-level="${p.id}" data-elo="${p.elo}">${p.name}</button>`).join('');
+      lv.dataset.scale = S.scale;
+      lv.classList.toggle('six', sc.presets.length === 6);
+    }
+    for (const b of lv.children) b.setAttribute('aria-checked', +b.dataset.elo === v);
+    Object.assign($('elo'), { min: sc.min, max: sc.full, step: sc.step });
+    if (document.activeElement !== $('elo')) $('elo').value = v || sc.full;
     $('elo').setAttribute('aria-valuetext', strengthName());
-    $('eloOut').textContent = S.elo ? `${S.elo} Elo` : 'Full';
+    $('eloOut').textContent = !v ? 'Full' : S.scale === 'cf' ? `${v}` : `${v} Elo`;
     $('lvlDesc').textContent = strengthDesc();
     $('defensive').checked = S.defensive;
+    $('liveRate').checked = S.liveRate;
     $('undo').disabled = !S.ready || !S.moves.length;
     $('hint').disabled = analysisMode() || !myTurn() || S.hinting;
     $('resign').disabled = !S.ready || over() || !S.moves.length;
@@ -917,10 +1072,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const st = await call('state', { moves: key });
     if (key !== S.moves.join(' ')) return refresh();
     if (!st.ok) { S.moves = []; return refresh(); }
-    const wasOver = over();
+    const wasOver = over(), firstLoad = !S.st;
     S.st = st;
-    if (!wasOver && over()) setTimeout(() => sound('end'), 120);
+    if (!wasOver && over() && !firstLoad) {  // the game ended just now (not a finished game reloaded)
+      setTimeout(() => sound('end'), 120);
+      if (result().kind === 'you') setTimeout(celebrate, 200);
+    }
     renderAll();
+    if (over()) ensurePos();
   }
 
   // One search, if it is the engine's turn. Returns the move it played (SAN),
@@ -933,17 +1092,17 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       if (st.ok) S.st = st;
     }
     if (!fresh() || over() || turnAfter(S.moves.length) === S.color) return '';
-    const elo = S.elo;
+    const lim = engineArgs(), limited = !!strengthVal();
     S.thinkStart = performance.now();
-    S.thinkMs = elo ? 0 : FULL_MS;
+    S.thinkMs = limited ? 0 : FULL_MS;
     renderAll();
     const before = S.moves.join(' ');
     const engineColor = turnAfter(S.moves.length);
     let r = null;
     try {
-      r = await call('think', { moves: before, movetime: FULL_MS, depth: 0, defensive: S.defensive, elo });
+      r = await call('think', { moves: before, movetime: FULL_MS, depth: 0, defensive: S.defensive, elo: lim.elo, human: lim.human });
       // A limited engine answers almost at once; it takes a moment, as a player would.
-      const wait = elo ? 500 + Math.random() * 500 - (performance.now() - S.thinkStart) : 0;
+      const wait = limited ? 500 + Math.random() * 500 - (performance.now() - S.thinkStart) : 0;
       if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     } catch (e) { r = null; }
     if (S.moves.join(' ') !== before || turnAfter(S.moves.length) === S.color) return 'again';
@@ -970,6 +1129,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       S.busy = false;
     }
     await refresh();
+    liveQueue();
     if (out === 'again') engineMove();
     else if (out) {
       moveSound(out);
@@ -997,6 +1157,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     save();
     await refresh();
     if (mv) moveSound(mv.san);
+    liveQueue();  // rates your move before the engine starts thinking
     engineMove();
   }
 
@@ -1063,7 +1224,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   function pgn() {
     const res = result(), tag = res ? res.tag : '*';
     const d = new Date(), two = (x) => String(x).padStart(2, '0');
-    const engine = `TekoEngine (${S.elo ? S.elo + ' Elo' : 'full strength'}, ${S.defensive ? 'defensive' : 'neutral'})`;
+    const engine = `TekoEngine (${strengthVal() ? strengthName().replace(' · ', ' ') : 'full strength'}, ${S.defensive ? 'defensive' : 'neutral'})`;
     const tags = [['Event', 'Casual game'], ['Site', 'TekoEngine in the browser'],
       ['Date', `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}`],
       ['White', S.color === 'w' ? 'You' : engine], ['Black', S.color === 'b' ? 'You' : engine], ['Result', tag]];
@@ -1120,7 +1281,50 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     }
     return ratingCache;
   }
-  const rating = (k) => { const r = ratings(); return r && k > 0 ? r.grades[k] || null : null; };
+  const rating = (k) => { const r = ratings() || liveRatings(); return r && k > 0 ? r.grades[k] || null : null; };
+
+  // ---- live ratings: every move rated during the game ----
+  // Each position is analysed as it arises (the neutral engine, two lines, a
+  // smaller budget than the review), and the moves so far are rated with the
+  // review's rules. The analysis of your move runs before the engine thinks.
+  const LIVE_NODES = 150000;
+  const liveCache = new Map();  // moves (joined) -> review entry for that position
+  let liveBusy = false, liveVersion = 0, liveMemo = null;
+  async function liveQueue() {
+    if (!S.liveRate || !S.ready || liveBusy || (reviewFor() && !reviewFor().done)) return;
+    let k = 0;
+    while (k <= S.moves.length && liveCache.has(S.moves.slice(0, k).join(' '))) k++;
+    if (k > S.moves.length) return;
+    const key = S.moves.slice(0, k).join(' ');
+    liveBusy = true;
+    let a = null;
+    try { a = await call('analyse', { moves: key, nodes: LIVE_NODES, lines: 2 }); } catch (e) { a = null; }
+    liveBusy = false;
+    if (a && a.ok) {
+      liveCache.set(key, TekoReview.plyFromAnalysis(a));
+      liveVersion++;
+      if (liveCache.size > 3000) liveCache.delete(liveCache.keys().next().value);
+      renderAll();
+      liveQueue();
+    }
+  }
+  function liveRatings() {
+    if (!S.liveRate) return null;
+    const movesKey = S.moves.join(' ');
+    if (liveMemo && liveMemo.movesKey === movesKey && liveMemo.version === liveVersion) return liveMemo.r;
+    const plies = [];
+    for (let k = 0; k <= S.moves.length; k++) {
+      const p = liveCache.get(S.moves.slice(0, k).join(' '));
+      if (!p) break;
+      plies.push(p);
+    }
+    let r = null;
+    if (plies.length >= 2) {
+      try { r = Object.assign(TekoReview.rateGame(plies, S.moves.slice(0, plies.length - 1), OPENINGS), { plies }); } catch (e) { r = null; }
+    }
+    liveMemo = { movesKey, version: liveVersion, r };
+    return r;
+  }
   const sideOf = (k) => (k % 2 ? 'w' : 'b');
   const movesWhere = (test) => { const r = ratings(), out = []; if (r) for (let k = 1; k < r.grades.length; k++) if (test(r.grades[k], k)) out.push(k); return out; };
   const keyMoments = () => movesWhere((x) => KEY_MOMENTS.includes(x.g));
@@ -1211,7 +1415,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   // S.alt = {base, line, mode}: moves played on the board from position `base`
   // of the game, to explore ('explore') or to answer a retry ('retry'). S.pos
   // holds the legal moves of the position on the board.
-  const analysisMode = () => !!S.alt || !!reviewDone();
+  const analysisMode = () => !!S.alt || (S.ready && over());
   const posMoves = () => (S.alt ? S.moves.slice(0, S.alt.base).concat(S.alt.line) : S.moves.slice(0, shownN()));
   const posKey = () => posMoves().join(' ');
   const posFresh = () => !!S.pos && S.pos.key === posKey();
@@ -1238,6 +1442,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   let linesBusy = false;
   async function ensureLines() {
     if (!analysisMode() || (S.alt && S.alt.mode === 'retry')) return;
+    if (reviewFor() && !reviewFor().done) return;  // the review runs alone, so it is the same every time
     const key = posKey();
     if (linesCache.has(key) || linesBusy) return;
     linesBusy = true;
@@ -1329,11 +1534,13 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       R.state = 'solved';
       R.msg = uci === prev.best ? `Correct: ${san} is the best move.` : `Good: ${san} works too. The engine's choice was ${prev.san}.`;
       sound('promote');
+      flash('ok');
     } else {
       R.state = 'ask';
       R.msg = `${san} is no better. Try again, or show the solution.`;
       S.alt.line = [];
       setTimeout(() => sound('illegal'), 120);
+      flash('no');
     }
     renderAll();
     ensurePos();
@@ -1420,7 +1627,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       made[sideOf(k)]++;
     }
     // The estimated game rating needs a few moves to mean anything
-    const rate = (side) => (made[side] >= 8 && r.acc[side] !== null ? `Game rating ~${TekoReview.gameRating(r.acc[side])}` : 'Game rating –');
+    const rate = (side) => {
+      if (made[side] < 8 || r.acc[side] === null) return 'Game rating –';
+      const real = TekoReview.gameRating(r.acc[side]);
+      return S.scale === 'cf' ? `Game rating ~${Math.round(realToCf(real) / 50) * 50} (chess.com feel)` : `Game rating ~${real} (real feel)`;
+    };
     const moments = keyMoments(), n = shownN();
     const prevK = [...moments].reverse().find((k) => k < n), nextK = moments.find((k) => k > n);
     let html = `<p class="grnote">${esc(res.title)}${/[!.]$/.test(res.title) ? '' : '.'} ${esc(res.text)}` +
@@ -1561,7 +1772,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const name = squareAt(e.clientX, e.clientY);
     if (!name) return;
     if (marks.squares.size || marks.arrows.size) { marks.squares.clear(); marks.arrows.clear(); renderBoard(); }
-    if (reviewing() && !reviewDone()) { go(S.moves.length); return; }
+    if (reviewing() && !analysisMode()) { go(S.moves.length); return; }
     if (!myTurn() && !canPremove()) return;
     if (S.sel && S.sel !== name && targetsFor(S.sel).includes(name)) { commit(S.sel, name, false); return; }
     S.premove = null;  // a new press replaces a queued premove
@@ -1627,22 +1838,29 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   placeReview();
 
   // ---- controls ----
-  const setElo = (elo) => {
-    if (elo === S.elo) return;
-    S.elo = elo;
+  const setStrength = (v) => {
+    if (v === strengthVal()) return;
+    if (S.scale === 'cf') S.cf = v;
+    else S.elo = v;
     save();
     renderAll();
   };
-  $('levels').innerHTML = PRESETS.map((p) =>
-    `<button role="radio" aria-checked="false" data-level="${p.id}" data-elo="${p.elo}">${p.name}</button>`).join('');
+  const setScale = (scale) => {
+    if (scale === S.scale) return;
+    S.scale = scale;
+    save();
+    renderAll();
+  };
+  $('scaleCf').addEventListener('click', () => setScale('cf'));
+  $('scaleReal').addEventListener('click', () => setScale('real'));
   $('levels').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b) setElo(+b.dataset.elo);
+    if (b) setStrength(+b.dataset.elo);
   });
-  Object.assign($('elo'), { min: ELO_MIN, max: ELO_FULL, step: ELO_STEP });
-  $('elo').addEventListener('input', (e) => { const v = +e.target.value; setElo(v >= ELO_FULL ? 0 : v); });
+  $('elo').addEventListener('input', (e) => { const v = +e.target.value; setStrength(v >= scaleOf().full ? 0 : v); });
   $('elo').addEventListener('change', () => renderControls());
   $('defensive').addEventListener('change', (e) => { S.defensive = e.target.checked; save(); renderAll(); });
+  $('liveRate').addEventListener('change', (e) => { S.liveRate = e.target.checked; save(); renderAll(); liveQueue(); });
   const setColor = (c) => {
     if (S.color === c) return;
     S.color = c;
@@ -1748,7 +1966,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     engineMove();
   });
   $('hint').addEventListener('click', getHint);
-  $('flip').addEventListener('click', () => { S.flipped = !S.flipped; save(); renderAll(); });
+  $('flip').addEventListener('click', flipBoard);
   $('sound').addEventListener('click', () => {
     S.sound = !S.sound;
     save();
@@ -1787,6 +2005,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
         engineMove();
         if (reviewWanted) { reviewWanted = false; startReview(); }
         ensurePos();
+        liveQueue();
       });
       return;
     }
