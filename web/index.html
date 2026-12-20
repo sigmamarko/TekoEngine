@@ -67,6 +67,8 @@ main{display:grid;grid-template-columns:minmax(0,620px) 340px;gap:24px;justify-c
 .evalbar{position:relative;border-radius:5px;overflow:hidden;background:#24211f;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
 #evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f1e6;transition:height .65s cubic-bezier(.2,.8,.2,1)}
 .flipped #evalfill{top:0;bottom:auto}
+.evalnum{position:absolute;left:0;right:0;display:flex;justify-content:center;font:700 9px/1 Inter,sans-serif;letter-spacing:.02em;writing-mode:vertical-rl;transform:rotate(180deg);pointer-events:none;transition:color .3s}
+@container (max-width:470px){.evalnum{display:none}}
 .boardwrap{position:relative;border-radius:4px;box-shadow:0 0 0 2px rgba(0,0,0,.4);transition:box-shadow .2s;container-type:inline-size}
 .review .boardwrap{box-shadow:0 0 0 3px var(--gold)}
 .board{display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));aspect-ratio:1/1;border-radius:4px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -198,7 +200,8 @@ aside{display:grid;gap:14px}
 .q-brilliant{--q:#2fd0b5}.q-great{--q:#63a4f4}.q-miss{--q:#ff8070}
 #pv{white-space:pre-line}
 .altacts{justify-content:flex-start;margin-top:10px}
-.altacts button{min-height:36px;font-size:14px;padding:0 12px}
+.altacts button{min-height:36px;font-size:14px;padding:0 12px;display:inline-flex;align-items:center;gap:6px}
+.altacts .ico{width:16px;height:16px}
 .elines{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .elines .grh{margin-top:0}
 .elines .grh small{font-weight:500}
@@ -213,6 +216,13 @@ aside{display:grid;gap:14px}
 .pill{display:inline-block;min-width:3.4em;text-align:center;padding:1px 8px;border-radius:999px;background:var(--q);color:#1d1608;font-weight:700;font-size:13px}
 .pill.none{background:transparent;color:var(--muted);font-weight:400}
 .grretry{margin-top:12px}
+.depths button{flex-direction:column;gap:1px;min-height:46px;line-height:1.15}
+.depths small{font-size:11px;font-weight:500;opacity:.75}
+.grdepth{margin:6px 0 0;font-size:13px}
+.grsharp{margin:0 0 10px}
+.grsharp .grnote{font-size:13px}
+.grsharp .grprog{margin:4px 0 0;height:4px}
+.grdeeper{margin:0 0 10px}
 /* animations: the check glow, cards, the coach, celebrations (the rest is in the script) */
 @keyframes checkpulse{0%{opacity:0;transform:scale(.5)}55%{opacity:1;transform:scale(1.12)}100%{transform:scale(1)}}
 .card,.elines:not([hidden]),.altacts:not([hidden]){animation:cardin .32s ease-out both}
@@ -305,6 +315,18 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:#0b1d15;color:var(--ink);padding:10px 16px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-weight:600;font-size:15px;animation:pop .2s ease-out}
 .modal{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:rgba(5,15,10,.6);padding:16px}
 .modal .card{width:min(520px,100%)}
+.histcard{max-height:min(640px,calc(100vh - 32px));display:flex;flex-direction:column}
+.histlist{overflow:auto;margin:8px -6px 0;padding:0 6px;display:grid;gap:6px;min-height:0}
+.hrow{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:10px;background:var(--well)}
+.hres{flex:none;min-width:44px;text-align:center;padding:3px 6px;border-radius:999px;font-size:12px;font-weight:700;color:#1d1608}
+.hres.win{background:#7fd36b}.hres.loss{background:#f25d54}.hres.draw{background:#cfd6cf}
+.hmain{flex:1;display:grid;min-width:0;line-height:1.3}
+.hmain b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hmain small{color:var(--muted);font-size:12px;line-height:1.35}
+.hdel{padding:0 8px}
+.hdel .ico{width:16px;height:16px}
+.hrow .confirm,.histacts .confirm{background:#c8412f;border-color:#c8412f;color:#fff}
+.histacts{justify-content:flex-end;margin-top:10px}
 .modal p{margin:6px 0 0;color:var(--muted);font-size:14px}
 .modal textarea{display:block;width:100%;min-height:230px;font:14px/1.5 ui-monospace,Menlo,monospace;border-radius:10px;border:1px solid var(--line);background:#0d2219;color:var(--ink);padding:10px;resize:vertical;margin:12px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -335,6 +357,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
     <div><h1>TekoEngine</h1><p>A defensive chess engine, playing in your browser</p></div>
   </div>
+  <button class="iconbtn" id="historyBtn" aria-label="Your games" title="Your games"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
   <button class="iconbtn" id="sound" aria-pressed="true" aria-label="Move sounds" title="Move sounds"><svg class="ico" viewBox="0 0 24 24" id="soundIco"></svg></button>
 </header>
 
@@ -342,7 +365,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   <section class="play" id="playCol" aria-label="Game">
     <div class="player" id="pTop"></div>
     <div class="frame" id="frame">
-      <div class="evalbar" id="evalbar" role="img" aria-label="Evaluation bar"><div id="evalfill"></div></div>
+      <div class="evalbar" id="evalbar" role="img" aria-label="Evaluation bar"><div id="evalfill"></div><span class="evalnum" id="evalnum" aria-hidden="true"></span></div>
       <div class="boardwrap">
         <div class="board" id="board" aria-label="Chess board"></div>
         <svg class="arrows" id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
@@ -418,11 +441,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       <p class="lvldesc" id="lvlDesc"></p>
       <label class="toggle">
         <input type="checkbox" id="defensive" checked>
-        <span><b>Defensive mode</b><small>Values a draw at +0.40, steers toward drawish positions when it stands worse, and weighs danger to its own king 75% more than danger to yours, so its evaluation leans cautious. Switch off for the neutral engine.</small></span>
+        <span><b>Defensive mode</b><small>Values a draw at +0.40, steers toward drawish positions when it stands worse and guards its king extra carefully. Off: the neutral engine.</small></span>
       </label>
       <label class="toggle">
         <input type="checkbox" id="liveRate">
-        <span><b>Rate moves as you play</b><small>Rates every move during the game, yours and TekoEngine's, the way the review does: a symbol on the piece and in the move list, and a coach's note on what it was and why.</small></span>
+        <span><b>Rate moves as you play</b><small>Every move, yours and TekoEngine's, gets its rating symbol on the board and in the move list, and a coach notes what your move was and why.</small></span>
       </label>
       <span class="label" id="boardLabel">Board</span>
       <div class="swatches" id="boards" role="radiogroup" aria-labelledby="boardLabel"></div>
@@ -448,6 +471,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 <footer>TekoEngine runs on your device as WebAssembly, on one thread with a 32 MB hash table and its built-in opening book. Pieces drawn for this page. Your game and settings stay in this browser.</footer>
 
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="modal" id="historyBox" hidden>
+  <div class="card histcard" role="dialog" aria-modal="true" aria-labelledby="histTitle">
+    <div class="cardhead"><h2 id="histTitle">Your games</h2><button class="small" id="historyClose">Close</button></div>
+    <p class="grnote" id="histStats"></p>
+    <div class="histlist" id="histList"></div>
+    <div class="acts histacts"><button class="small" id="histClear">Clear all</button></div>
+  </div>
+</div>
 <div class="modal" id="pgnBox" hidden>
   <div class="card">
     <h2>The game in PGN</h2>
@@ -518,6 +549,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const HINT_ARROW = '#36a2e0';
   const BETTER_ARROW = '#5fc46e';  // the better move, in the game review
   const REVIEW_KEY = 'teko-review-v1';
+  // Review depths (nodes a position): a quick pass first, then the chosen depth
+  // sharpens it. secs: about how long a position takes on a laptop.
+  const DEPTHS = { quick: { label: 'Quick', nodes: 250000, secs: 0.2 }, standard: { label: 'Standard', nodes: 1000000, secs: 0.6 },
+                   deep: { label: 'Deep', nodes: 2500000, secs: 1.5 } };
+  const DEPTH_ORDER = ['quick', 'standard', 'deep'];
+  const THREAT_NODES = 100000;  // the opponent's threat before a weak move
   // The game review's ratings and rules live in review-core.js (TekoReview),
   // the opening names in openings.js.
   const RATINGS = TekoReview.RATINGS, WEAK = TekoReview.WEAK, GOOD = TekoReview.GOOD, KEY_MOMENTS = TekoReview.KEY_MOMENTS;
@@ -557,6 +594,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     liveRate: false,                     // rate moves during the game
     board: 'green', pieces: 'classic', page: 'auto',  // looks
     setOpen: null,                       // the settings card unfolded (null: open on wide screens)
+    reviewDepth: 'standard',             // how deep the review sharpens after its quick pass
+    gameId: '',                          // this game's entry in your games (history)
   };
 
   // ---- saved game and settings (same key and fields as earlier versions) ----
@@ -579,6 +618,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       if (PIECE_STYLES.some(([id]) => id === d.pieces)) S.pieces = d.pieces;
       if (['auto', 'light', 'dark'].includes(d.page)) S.page = d.page;
       if (typeof d.setOpen === 'boolean') S.setOpen = d.setOpen;
+      if (DEPTH_ORDER.includes(d.reviewDepth)) S.reviewDepth = d.reviewDepth;
+      if (typeof d.gameId === 'string') S.gameId = d.gameId;
       if (d.resigned === 'w' || d.resigned === 'b') S.resigned = d.resigned;
       S.flipped = typeof d.flipped === 'boolean' ? d.flipped : S.color === 'b';
     }
@@ -587,7 +628,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     try {
       localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, scale: S.scale, cf: S.cf, elo: S.elo, defensive: S.defensive, liveRate: S.liveRate,
                                                  flipped: S.flipped, sound: S.sound, resigned: S.resigned,
-                                                 board: S.board, pieces: S.pieces, page: S.page, setOpen: S.setOpen }));
+                                                 board: S.board, pieces: S.pieces, page: S.page, setOpen: S.setOpen,
+                                                 reviewDepth: S.reviewDepth, gameId: S.gameId }));
     } catch (e) {}
   };
   // The board colours, piece style and page theme, on the page's root element.
@@ -1231,7 +1273,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
           esc(WEAK.includes(x.g) && x.g !== 'miss' ? 'Look for a way to punish it.' : why);
       } else {
         text = `<b>${esc(moveLabel(k))} is ${G.word}.</b> ${esc(why)}` +
-          (GOOD.includes(x.g) || here.term || !prev.san ? '' : ` Best was ${esc(prev.san)}.`);
+          (GOOD.includes(x.g) || here.term || !prev.san ? '' : ' ' + esc(TekoReview.bestNote(k, lr, lr.plies, S.moves)));
       }
       return { g: x.g, html: `<div class="row">${ratingIcon(x.g)}<p>${text}</p></div>` };
     };
@@ -1398,6 +1440,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (pct === null) pct = !e ? 50 : e.mate ? (e.mate > 0 ? 100 : 0) : 100 / (1 + Math.exp(-e.cp / 300));
     $('evalfill').style.height = pct.toFixed(1) + '%';
     $('evalbar').setAttribute('aria-label', 'Evaluation: ' + (text || fmtEval(e)));
+    // The score at the end of the side ahead: 1.3, M3, or the result
+    const num = $('evalnum'), whiteAhead = pct >= 50, atBottom = whiteAhead !== S.flipped;
+    num.textContent = text ? (pct === 50 ? '½' : pct > 50 ? '1-0' : '0-1') : !e ? '0.0' : e.mate ? `M${Math.abs(e.mate)}` : (Math.abs(e.cp) / 100).toFixed(1);
+    num.style.top = atBottom ? 'auto' : '4px';
+    num.style.bottom = atBottom ? '4px' : 'auto';
+    num.style.color = whiteAhead ? '#24211f' : '#f4f1e6';
   }
 
   function renderAll() { renderBoard(); renderPlayers(); renderStatus(); renderMoves(); renderControls(); renderEval(); renderReview(); }
@@ -1421,6 +1469,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     const wasOver = over(), firstLoad = !S.st;
     S.st = st;
     if (!wasOver && over() && !firstLoad) {  // the game ended just now (not a finished game reloaded)
+      recordGame();
       setTimeout(() => sound('end'), 120);
       if (result().kind === 'you') setTimeout(celebrate, 200);
     }
@@ -1556,6 +1605,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
 
   // Steps through the game: n is a move count (0 = start position).
   function go(n) {
+    lineRun++;
     const live = S.moves.length, before = S.alt ? -1 : shownN();
     S.alt = null;
     S.retry = null;
@@ -1612,7 +1662,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
       toast('Game copied as PGN');
     } catch (e) {
       $('pgnText').value = text;
-      $('pgnBox').hidden = false;
+      openModal($('pgnBox'));
       $('pgnText').focus();
       $('pgnText').select();
     }
@@ -1687,19 +1737,27 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   // A finished review survives a reload; it belongs to one game (closeKey).
   try {
     const d = JSON.parse(localStorage.getItem(REVIEW_KEY) || 'null');
-    if (d && (d.v === 1 || d.v === 2) && d.key === closeKey() && Array.isArray(d.plies) && d.plies.length === S.moves.length + 1 &&
+    if (d && [1, 2, 3].includes(d.v) && d.key === closeKey() && Array.isArray(d.plies) && d.plies.length === S.moves.length + 1 &&
         d.plies.every((p) => p && (p.turn === 'w' || p.turn === 'b') && Array.isArray(p.book))) {
-      S.review = { key: d.key, nodes: d.nodes, plies: d.plies, done: true };
+      S.review = { key: d.key, nodes: d.nodes, plies: d.plies, done: true, depth: DEPTH_ORDER.includes(d.depth) ? d.depth : 'quick', sharp: null };
     }
   } catch (e) {}
 
   let reviewWanted = false;  // Review game was clicked before the engine was ready
+  const saveReview = () => {
+    const rv = S.review;
+    if (!rv || !rv.done) return;
+    try { localStorage.setItem(REVIEW_KEY, JSON.stringify({ v: 3, key: rv.key, depth: rv.depth, nodes: rv.nodes, plies: rv.plies })); } catch (e) {}
+    recordReview(rv);
+  };
+  // The review: a quick pass, ready as soon as it ends; the opponent's threat
+  // before each weak move; then, at a deeper setting, every position again.
   async function startReview() {
     if (!S.ready) { reviewWanted = true; return; }
     if (!over() || reviewFor()) return;
-    const key = closeKey(), moves = S.moves.slice(), gen = ++reviewGen, budget = TekoReview.REVIEW;
+    const key = closeKey(), moves = S.moves.slice(), gen = ++reviewGen, lines = TekoReview.REVIEW.lines;
     const ended = S.resigned ? '' : S.st.status;  // decided on the board: mate or a draw
-    S.review = { key, nodes: budget.nodes, plies: [], done: false };
+    S.review = { key, nodes: DEPTHS.quick.nodes, plies: [], done: false, depth: '', sharp: null };
     ratingCache = null;
     S.closed = key;
     renderAll();
@@ -1711,21 +1769,91 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
           S.review.plies.push(TekoReview.endPly(turnAfter(k), S.st.legal.length, ended));
           break;
         }
-        const a = await call('analyse', { moves: moves.slice(0, k).join(' '), nodes: budget.nodes, lines: budget.lines });
+        const a = await call('analyse', { moves: moves.slice(0, k).join(' '), nodes: DEPTHS.quick.nodes, lines });
         if (gen !== reviewGen) return;
         if (!a || !a.ok) throw new Error('no analysis');
         S.review.plies.push(TekoReview.plyFromAnalysis(a));
         renderReview();
       }
       S.review.done = true;
-      try { localStorage.setItem(REVIEW_KEY, JSON.stringify({ v: 2, key, nodes: budget.nodes, plies: S.review.plies })); } catch (e) {}
+      S.review.depth = 'quick';
+      ratingCache = null;
+      const deeper = DEPTH_ORDER.indexOf(S.reviewDepth) > 0;
+      if (deeper) S.review.sharp = { depth: S.reviewDepth, k: 0, total: moves.length + 1 };  // next: a deeper pass
+      saveReview();
+      renderAll();
+      ensurePos();
+      await findThreats(gen);
+      if (deeper) await sharpen(gen, S.reviewDepth);
     } catch (e) {
       if (gen !== reviewGen) return;
-      S.review = null;
-      toast('The review could not finish');
+      if (S.review && S.review.done) { S.review.sharp = null; toast('The deeper review stopped'); }
+      else { S.review = null; toast('The review could not finish'); }
     }
     renderAll();
     ensurePos();
+  }
+  // Analyses every position again with a deeper search, replacing the quick
+  // entries one by one, so the ratings and numbers sharpen as it goes.
+  async function sharpen(gen, depth) {
+    const rv = S.review, moves = S.moves.slice(), nodes = DEPTHS[depth].nodes, lines = TekoReview.REVIEW.lines;
+    const total = rv.plies[moves.length] && rv.plies[moves.length].term ? moves.length : moves.length + 1;
+    rv.sharp = { depth, k: 0, total };
+    renderReview();
+    await call('newGame');
+    for (let k = 0; k < total; k++) {
+      if (gen !== reviewGen) return;
+      const a = await call('analyse', { moves: moves.slice(0, k).join(' '), nodes, lines });
+      if (gen !== reviewGen) return;
+      if (!a || !a.ok) throw new Error('no analysis');
+      const p = TekoReview.plyFromAnalysis(a);
+      if (rv.plies[k] && rv.plies[k].threat !== undefined) p.threat = rv.plies[k].threat;
+      rv.plies[k] = p;
+      rv.sharp.k = k + 1;
+      ratingCache = null;
+      renderAll();
+    }
+    Object.assign(rv, { depth, nodes, sharp: null });
+    ratingCache = null;
+    saveReview();
+    await findThreats(gen);
+    renderAll();
+  }
+  // The opponent's threat before each weak move, for "it ignores the threat".
+  async function findThreats(gen) {
+    const rv = S.review, r = ratings();
+    if (!rv || !r) return;
+    let found = false;
+    for (let k = 1; k < r.grades.length; k++) {
+      if (gen !== reviewGen) return;
+      if (!WEAK.includes(r.grades[k].g) || rv.plies[k - 1].threat !== undefined) continue;
+      const t = await call('threat', { moves: S.moves.slice(0, k - 1).join(' '), nodes: THREAT_NODES });
+      if (gen !== reviewGen) return;
+      rv.plies[k - 1].threat = t && t.ok && !t.none && t.pvUci && t.pvUci.length ? { uci: t.pvUci[0], san: t.san, mate: t.mate || 0 } : null;
+      found = true;
+    }
+    if (found) { ratingCache = null; saveReview(); renderAll(); }
+  }
+  // Plays the best line from before the shown move on the board, move by move.
+  let lineRun = 0;
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  async function showBestLine() {
+    const rv = reviewDone(), n = shownN(), prev = rv && n > 0 ? rv.plies[n - 1] : null;
+    if (!prev || !prev.pvUci || !prev.pvUci.length) return;
+    go(n - 1);
+    const run = ++lineRun, line = prev.pvUci.slice(0, 6);
+    S.alt = { base: n - 1, line: [], sans: [], mode: 'explore', auto: true };
+    renderAll();
+    ensurePos();
+    for (const uci of line) {
+      const t0 = performance.now();
+      while (run === lineRun && S.alt && !posFresh() && performance.now() - t0 < 4000) await sleep(40);
+      if (run !== lineRun || !S.alt || !posFresh()) return;
+      await sleep(S.alt.line.length ? 650 : 350);
+      if (run !== lineRun || !S.alt) return;
+      altPlay(uci);
+    }
+    if (run === lineRun && S.alt) { S.alt.auto = false; renderAll(); }
   }
 
   // A line of moves in SAN with move numbers; `plies` moves were made before it.
@@ -1756,7 +1884,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     let text = TekoReview.reason(n, r, rv.plies, S.moves);
     if (!here.term) {
       text += GOOD.includes(x.g) ? ` ${whose} winning chances: ${pct(x.after)}.`
-        : ` Best was ${prev.san}. ${whose} winning chances went from ${pct(x.before)} to ${pct(x.after)}.`;
+        : ` ${TekoReview.bestNote(n, r, rv.plies, S.moves)} ${whose} winning chances went from ${pct(x.before)} to ${pct(x.after)}.`;
     }
     info.textContent = text;
     const lines = [];
@@ -1844,8 +1972,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   }
   function explainExplore(status, info, pv) {
     const base = S.alt.base, line = S.alt.sans;
-    status.textContent = 'Exploring';
-    info.textContent = line.length ? 'Your line: ' + lineText(line, base) : 'Move a piece to explore.';
+    status.textContent = S.alt.auto ? 'Best line' : 'Exploring';
+    info.textContent = line.length ? (S.alt.auto ? 'Best line: ' : 'Your line: ') + lineText(line, base)
+      : S.alt.auto ? 'Playing the best line…' : 'Move a piece to explore.';
     pv.textContent = base ? `From the game after ${moveLabel(base)}.` : 'From the start position.';
   }
 
@@ -1925,7 +2054,16 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   }
   function renderAltActs() {
     const el = $('altActs'), R = S.retry;
-    if (!(S.alt && S.alt.mode === 'retry' && R)) { el.hidden = true; el.innerHTML = ''; return; }
+    if (!(S.alt && S.alt.mode === 'retry' && R)) {
+      const rv = reviewDone(), n = shownN(), prev = rv && !S.alt && n > 0 ? rv.plies[n - 1] : null, r = prev ? ratings() : null;
+      const x = r && r.grades[n];
+      if (prev && x && !GOOD.includes(x.g) && prev.pvUci && prev.pvUci.length) {
+        put(el, { textContent: '', innerHTML: '<button data-act="bestline"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Show best line</button>' });
+        el.hidden = false;
+      } else { el.hidden = true; put(el, { textContent: '', innerHTML: '' }); }
+      return;
+    }
+    el.htmlKey = undefined;
     const b = (act, label, primary) => `<button class="${primary ? 'primary' : ''}" data-act="${act}">${label}</button>`;
     const last = R.idx + 1 >= R.list.length;
     let html = '';
@@ -1949,7 +2087,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     return `<svg class="grgraph" id="grGraph" viewBox="0 0 ${W} 100" preserveAspectRatio="none" role="img" ` +
       'aria-label="Graph of White\'s winning chances during the game. Click it to go to a move.">' +
       `<polygon class="area" points="0,100 ${r.w.map((v, k) => `${k},${y(v)}`).join(' ')} ${W},100"/>` +
-      `<line class="mid" x1="0" y1="50" x2="${W}" y2="50"/><line class="now" x1="${now}" y1="0" x2="${now}" y2="100"/>${dots}</svg>`;
+      `<line class="mid" x1="0" y1="50" x2="${W}" y2="50"/><line class="now" x1="0" y1="0" x2="0" y2="100"/>${dots}</svg>`;
   }
 
   function renderReview() {
@@ -1959,16 +2097,30 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     if (card.hidden) return;
     const focused = body.contains(document.activeElement) ? document.activeElement.id || document.activeElement.dataset.ply : undefined;
     const total = S.moves.length;
+    const view = (html) => { if (body.htmlKey !== html) { body.innerHTML = html; body.htmlKey = html; return true; } return false; };
+    const bar = (sel, k, n) => {
+      const el = body.querySelector(sel);
+      el.setAttribute('aria-valuenow', k);
+      el.firstChild.style.transform = `scaleX(${(k / Math.max(1, n)).toFixed(3)})`;
+    };
     if (!rv) {
-      body.innerHTML = '<p class="grnote">TekoEngine goes over every move of the game, rates it and shows what would have been better.</p>' +
-        '<button class="primary wide" id="grStart">Review game</button>';
+      const est = (d) => {
+        const secs = (S.moves.length + 1) * (DEPTHS.quick.secs + (d === 'quick' ? 0 : DEPTHS[d].secs));
+        return secs < 60 ? `about ${Math.max(5, Math.round(secs / 5) * 5)} s` : `about ${Math.round(secs / 60)} min`;
+      };
+      view('<p class="grnote">TekoEngine goes over every move of the game, rates it and shows what would have been better.</p>' +
+        '<span class="label" id="depthLabel">Depth</span><div class="seg three depths" id="grDepth" role="group" aria-labelledby="depthLabel">' +
+        DEPTH_ORDER.map((d) => `<button data-depth="${d}" aria-pressed="${S.reviewDepth === d}">${DEPTHS[d].label}<small>${est(d)}</small></button>`).join('') +
+        '</div><p class="grnote grdepth">A quick pass comes first; a deeper setting then sharpens every rating.</p>' +
+        '<button class="primary wide" id="grStart">Review game</button>');
       return;
     }
     if (!rv.done) {
       const k = Math.min(rv.plies.length, total);
-      body.innerHTML = `<div class="grprog" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="${total}" ` +
-        `aria-valuenow="${k}"><i style="transform:scaleX(${(k / Math.max(1, total)).toFixed(3)})"></i></div>` +
-        `<p class="grnote">Reviewing move ${Math.min(k + 1, total)} of ${total}…</p>`;
+      view(`<div class="grprog" id="grProg" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="${total}"><i></i></div>` +
+        '<p class="grnote" id="grProgText"></p>');
+      bar('#grProg', k, total);
+      put($('grProgText'), { textContent: `Reviewing move ${Math.min(k + 1, total)} of ${total}…`, innerHTML: null });
       return;
     }
     const r = ratings();
@@ -1983,19 +2135,20 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     // The estimated game rating needs a few moves to mean anything
     const rate = (side) => {
       if (made[side] < 8 || r.acc[side] === null) return 'Game rating –';
-      const real = TekoReview.gameRating(r.acc[side]);
+      const real = TekoReview.gameRating(r.acc[side], rv.depth || 'quick');
       return S.scale === 'cf' ? `Game rating ~${Math.round(realToCf(real) / 50) * 50} (chess.com feel)` : `Game rating ~${real} (real feel)`;
     };
     const moments = keyMoments(), n = shownN();
     const prevK = [...moments].reverse().find((k) => k < n), nextK = moments.find((k) => k > n);
+    const deeper = !rv.sharp && DEPTH_ORDER.indexOf(S.reviewDepth) > DEPTH_ORDER.indexOf(rv.depth || 'quick');
     let html = `<p class="grnote">${esc(res.title)}${/[!.]$/.test(res.title) ? '' : '.'} ${esc(res.text)}` +
       (r.opening ? `<br>Opening: ${esc(r.opening)}` : '') + '</p>' +
+      (deeper ? `<button class="small grdeeper" id="grDeeper">Sharpen with a ${DEPTHS[S.reviewDepth].label.toLowerCase()} review</button>` : '') +
       '<h3 class="grh">Accuracy</h3>' +
       `<div class="gracc"><div><b id="accYou">${fmt(r.acc[you])}</b><small>You</small><span class="grr" id="rateYou">${rate(you)}</span></div>` +
       `<div><b id="accEngine">${fmt(r.acc[eng])}</b><small>TekoEngine</small><span class="grr" id="rateEngine">${rate(eng)}</span></div></div>` +
       graphSvg(r) +
-      `<div class="grnav"><button id="grPrev"${prevK === undefined ? ' disabled' : ''}>‹ Key moment</button>` +
-      `<button id="grNext"${nextK === undefined ? ' disabled' : ''}>Key moment ›</button></div>`;
+      '<div class="grnav"><button id="grPrev">‹ Key moment</button><button id="grNext">Key moment ›</button></div>';
     const pill = (a) => {
       const g = TekoReview.phaseRating(a);
       return g ? `<span class="pill q-${g}" title="${RATINGS[g].name}">${a.toFixed(0)}</span>` : '<span class="pill none">–</span>';
@@ -2016,12 +2169,169 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
           `aria-label="${esc(moveLabel(k))}, ${RATINGS[r.grades[k].g].name.toLowerCase()}">${ratingIcon(r.grades[k].g)}${esc(moveLabel(k))}</button>`).join('') +
         `</div><button class="primary wide grretry" id="grRetry">Retry your mistakes</button>`
       : '<p class="grnote">None: every move you played held up.</p>');
-    body.innerHTML = html;
-    if (focused !== undefined) {
-      const again = body.querySelector(`#${focused}`) || body.querySelector(`[data-ply="${focused}"]`);
+    // The sharpening line stays put above the rest, which is rebuilt only when it changes
+    if (!body.querySelector('#grMain')) {
+      body.innerHTML = '<div class="grsharp" id="grSharp" hidden><p class="grnote" id="grSharpText"></p>' +
+        '<div class="grprog" id="grSharpBar" role="progressbar" aria-label="Sharpening progress" aria-valuemin="0"><i></i></div></div><div id="grMain"></div>';
+      body.htmlKey = null;
+    }
+    const main = $('grMain');
+    if (main.htmlKey !== html) {
+      main.innerHTML = html;
+      main.htmlKey = html;
+      const again = focused !== undefined && (body.querySelector(`#${focused}`) || body.querySelector(`[data-ply="${focused}"]`));
       if (again) again.focus({ preventScroll: true });
     }
+    // What changes from step to step, updated in place
+    const now = body.querySelector('#grGraph .now');
+    if (now) { now.setAttribute('x1', n); now.setAttribute('x2', n); }
+    $('grPrev').disabled = prevK === undefined;
+    $('grNext').disabled = nextK === undefined;
+    const sharp = $('grSharp');
+    sharp.hidden = !rv.sharp;
+    if (rv.sharp) {
+      put($('grSharpText'), { textContent: `Sharpening with a ${DEPTHS[rv.sharp.depth].label.toLowerCase()} review: move ${Math.min(rv.sharp.k + 1, rv.sharp.total)} of ${rv.sharp.total}…`, innerHTML: null });
+      $('grSharpBar').setAttribute('aria-valuemax', rv.sharp.total);
+      bar('#grSharpBar', rv.sharp.k, rv.sharp.total);
+    }
   }
+
+  // ---- your games: finished games kept in this browser ----
+  // Each entry: {id, date, moves, color, strength, defensive, resigned, result,
+  // opening, acc, review}; the review's analysis is kept for the most recent
+  // reviewed games only, so that the list stays small.
+  const HISTORY_KEY = 'teko-history-v1', HISTORY_MAX = 50, HISTORY_REVIEWS = 10;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let games = [];
+  try {
+    const d = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    if (Array.isArray(d)) games = d.filter((g) => g && typeof g.id === 'string' && Array.isArray(g.moves) && g.result);
+  } catch (e) {}
+  if (!S.gameId) S.gameId = newId();
+  function saveGames() {
+    let kept = 0;
+    for (const g of games) if (g.review && ++kept > HISTORY_REVIEWS) delete g.review;
+    games = games.slice(0, HISTORY_MAX);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(games)); } catch (e) {
+      for (const g of games) delete g.review;  // the storage is full: keep the games, drop their analyses
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(games)); } catch (e2) {}
+    }
+  }
+  const openingOf = (moves) => TekoReview.openingName(TekoReview.replay(moves), OPENINGS);
+  // Adds the finished game (or updates it); a game taken back and played on
+  // differently becomes a new entry.
+  function recordGame() {
+    const res = result();
+    if (!res || !S.moves.length) return null;
+    let g = games.find((x) => x.id === S.gameId);
+    if (g && g.moves.join(' ') !== S.moves.join(' ')) { S.gameId = newId(); g = null; save(); }
+    if (!g) { g = { id: S.gameId, date: Date.now() }; games.unshift(g); }
+    Object.assign(g, { moves: S.moves.slice(), color: S.color, strength: strengthName(), defensive: S.defensive, resigned: S.resigned || '',
+                       result: { kind: res.kind, tag: res.tag, title: res.title, text: res.text }, opening: openingOf(S.moves) });
+    saveGames();
+    if (!$('historyBox').hidden) renderHistory();
+    return g;
+  }
+  // A finished review adds the accuracies and its analysis to the game's entry.
+  function recordReview(rv) {
+    const r = ratings();
+    if (!r || rv.key !== closeKey()) return;
+    const g = recordGame();
+    if (!g) return;
+    const you = S.color, eng = you === 'w' ? 'b' : 'w';
+    g.acc = { you: r.acc[you], engine: r.acc[eng] };
+    g.review = { key: rv.key, depth: rv.depth, nodes: rv.nodes, plies: rv.plies };
+    games = [g, ...games.filter((x) => x !== g)];
+    saveGames();
+  }
+  // Opens a game from the list on the board: finished, to step through,
+  // explore, review or retry.
+  async function openGame(g) {
+    dropReview();
+    lineRun++;
+    Object.assign(S, { moves: g.moves.slice(), color: g.color, resigned: g.resigned || '', gameId: g.id, view: null, sel: null, hint: null,
+                       premove: null, info: null, evalWhite: null, alt: null, pos: null, retry: null, st: null, flipped: g.color === 'b' });
+    marks.squares.clear();
+    marks.arrows.clear();
+    save();
+    closeModal($('historyBox'));
+    await call('newGame');
+    await refresh();
+    S.closed = closeKey();
+    if (g.review && g.review.key === closeKey() && Array.isArray(g.review.plies) && g.review.plies.length === S.moves.length + 1) {
+      S.review = { key: g.review.key, nodes: g.review.nodes, plies: g.review.plies, done: true, depth: g.review.depth || 'quick', sharp: null };
+      ratingCache = null;
+      try { localStorage.setItem(REVIEW_KEY, JSON.stringify({ v: 3, ...g.review })); } catch (e) {}
+    }
+    renderAll();
+    ensurePos();
+  }
+  const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  function renderHistory() {
+    const n = games.length, win = games.filter((g) => g.result.kind === 'you').length, draw = games.filter((g) => g.result.kind === 'draw').length;
+    const accs = games.map((g) => g.acc && g.acc.you).filter((a) => typeof a === 'number');
+    $('histStats').textContent = !n ? 'Your finished games appear here.'
+      : `${n} game${n === 1 ? '' : 's'}: ${win} win${win === 1 ? '' : 's'}, ${draw} draw${draw === 1 ? '' : 's'}, ${n - win - draw} loss${n - win - draw === 1 ? '' : 'es'}` +
+        (accs.length ? ` · average accuracy ${(accs.reduce((s, a) => s + a, 0) / accs.length).toFixed(1)} in ${accs.length} reviewed` : '') + '.';
+    $('histList').innerHTML = games.map((g) => {
+      const kind = g.result.kind === 'you' ? ['win', 'Win'] : g.result.kind === 'draw' ? ['draw', 'Draw'] : ['loss', 'Loss'];
+      const meta = [g.opening, `${Math.ceil(g.moves.length / 2)} moves`, when(g.date)];
+      if (g.acc && typeof g.acc.you === 'number') meta.push(`accuracy ${g.acc.you.toFixed(1)}`);
+      return `<div class="hrow" data-id="${esc(g.id)}"><span class="hres ${kind[0]}">${kind[1]}</span>` +
+        `<div class="hmain"><b>You (${g.color === 'w' ? 'White' : 'Black'}) vs TekoEngine · ${esc(g.strength)}</b><small>${esc(meta.filter(Boolean).join(' · '))}</small>` +
+        `<small class="hwhy">${esc(g.result.text)}</small></div>` +
+        `<button class="small" data-open="${esc(g.id)}">Open</button>` +
+        `<button class="small hdel" data-del="${esc(g.id)}" aria-label="Delete this game" title="Delete"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button></div>`;
+    }).join('');
+    $('histClear').hidden = !n;
+  }
+  // Dialogs fade in and out.
+  function openModal(el) {
+    el.hidden = false;
+    if (!motionOff.matches) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+      el.firstElementChild.animate([{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }],
+                                   { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    }
+  }
+  function closeModal(el) {
+    if (el.hidden) return;
+    if (motionOff.matches) { el.hidden = true; return; }
+    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-in' }).onfinish = () => { el.hidden = true; };
+  }
+  $('historyBtn').addEventListener('click', () => { renderHistory(); openModal($('historyBox')); $('historyClose').focus({ preventScroll: true }); });
+  $('historyClose').addEventListener('click', () => closeModal($('historyBox')));
+  $('historyBox').addEventListener('click', (e) => {
+    if (e.target === $('historyBox')) { closeModal($('historyBox')); return; }
+    const open = e.target.closest('[data-open]'), del = e.target.closest('[data-del]');
+    if (open) {
+      const g = games.find((x) => x.id === open.dataset.open);
+      if (!g) return;
+      if (S.moves.length && !over() && !open.classList.contains('confirm')) {  // a game in progress: ask once more
+        open.classList.add('confirm');
+        open.textContent = 'Leave this game?';
+        setTimeout(() => { open.classList.remove('confirm'); open.textContent = 'Open'; }, 3500);
+        return;
+      }
+      openGame(g);
+    } else if (del) {
+      games = games.filter((x) => x.id !== del.dataset.del);
+      saveGames();
+      renderHistory();
+    }
+  });
+  $('histClear').addEventListener('click', () => {
+    const b = $('histClear');
+    if (!b.classList.contains('confirm')) {
+      b.classList.add('confirm');
+      b.textContent = 'Clear all games?';
+      setTimeout(() => { b.classList.remove('confirm'); b.textContent = 'Clear all'; }, 3500);
+      return;
+    }
+    games = [];
+    saveGames();
+    renderHistory();
+  });
 
   // ---- pointer input ----
   // Press a piece and it jumps under the pointer; release it on a square to move,
@@ -2120,6 +2430,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   }
 
   boardEl.addEventListener('pointerdown', (e) => {
+    if (S.alt && S.alt.auto) { lineRun++; S.alt.auto = false; renderStatus(); }  // you take over from the best line
     if (e.button === 2) { startMark(e); return; }
     if (e.button !== 0 || drag || rdrag) return;
     const name = squareAt(e.clientX, e.clientY);
@@ -2288,6 +2599,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     S.view = null;
     S.premove = null;
     save();
+    recordGame();
     renderAll();
     sound('end');
   });
@@ -2295,7 +2607,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   const newGame = async () => {
     resetResign();
     dropReview();
-    Object.assign(S, { moves: [], sel: null, info: null, evalWhite: null, resigned: '', view: null, hint: null, closed: null, premove: null });
+    Object.assign(S, { moves: [], sel: null, info: null, evalWhite: null, resigned: '', view: null, hint: null, closed: null, premove: null, gameId: newId() });
     marks.squares.clear();
     marks.arrows.clear();
     save();
@@ -2311,6 +2623,13 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   $('grStop').addEventListener('click', () => { dropReview(); renderAll(); });
   $('grBody').addEventListener('click', (e) => {
     if (e.target.closest('#grStart')) { startReview(); return; }
+    const depth = e.target.closest('[data-depth]');
+    if (depth) { S.reviewDepth = depth.dataset.depth; save(); renderReview(); for (const b of $('grDepth').children) b.setAttribute('aria-pressed', b.dataset.depth === S.reviewDepth); return; }
+    if (e.target.closest('#grDeeper')) {
+      const rv = reviewDone(), gen = reviewGen;
+      if (rv && !rv.sharp) sharpen(gen, S.reviewDepth).catch(() => { if (gen === reviewGen && S.review) { S.review.sharp = null; renderAll(); } });
+      return;
+    }
     if (e.target.closest('#grRetry')) { startRetry(); return; }
     const nav = e.target.closest('#grPrev, #grNext');
     if (nav) {
@@ -2324,7 +2643,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   });
   $('altActs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
-    if (b) retryAct(b.dataset.act);
+    if (b && b.dataset.act === 'bestline') showBestLine();
+    else if (b) retryAct(b.dataset.act);
   });
   // Press or drag along the graph to go through the game.
   const graphGo = (e) => {
@@ -2343,8 +2663,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
     window.addEventListener('pointerup', up);
   });
   $('copyPgn').addEventListener('click', copyPgn);
-  $('pgnClose').addEventListener('click', () => { $('pgnBox').hidden = true; });
-  $('pgnBox').addEventListener('click', (e) => { if (e.target === $('pgnBox')) $('pgnBox').hidden = true; });
+  $('pgnClose').addEventListener('click', () => closeModal($('pgnBox')));
+  $('pgnBox').addEventListener('click', (e) => { if (e.target === $('pgnBox')) closeModal($('pgnBox')); });
   $('undo').addEventListener('click', async () => {
     if (!S.moves.length) return;
     resetResign();
@@ -2374,13 +2694,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);fon
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!$('pgnBox').hidden) $('pgnBox').hidden = true;
+      if (!$('historyBox').hidden) closeModal($('historyBox'));
+      else if (!$('pgnBox').hidden) closeModal($('pgnBox'));
       else if (!$('promo').hidden) { $('promo').hidden = true; S.sel = null; renderBoard(); }
       else if (S.sel || S.premove) { S.sel = null; S.premove = null; renderBoard(); }
       return;
     }
     if (e.target.closest && e.target.closest('input, select, textarea')) return;
-    if (e.altKey || e.ctrlKey || e.metaKey || !$('pgnBox').hidden) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || !$('pgnBox').hidden || !$('historyBox').hidden) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(shownN() - 1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); go(shownN() + 1); }
     else if (e.key === 'Home') { e.preventDefault(); go(0); }

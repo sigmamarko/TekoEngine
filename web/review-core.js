@@ -190,7 +190,10 @@
     return 0;
   }
 
-  // The name of the most specific known opening reached in the game.
+  // The name of the most specific known opening reached in the game, with a
+  // few names of the classification tidied up.
+  const TIDY = [[/^Uncommon King's Pawn Opening$/, "King's Pawn Opening"], [/Queens's/g, "Queen's"], [/^English$/, 'English Opening'],
+                [/^Reti Opening$/, 'Réti Opening']];
   function openingName(boards, openings) {
     if (!openings || !openings.names) return '';
     let name = '';
@@ -198,7 +201,7 @@
       const hit = openings.names[positionHash(boards[k], k % 2 ? 'b' : 'w')];
       if (hit) name = hit;
     }
-    return name;
+    return TIDY.reduce((n, [re, to]) => n.replace(re, to), name);
   }
 
   // Rating of a phase from its accuracy, for the phase icons.
@@ -210,9 +213,20 @@
   // docs/RESULTS.md, section 8). Interpolated linearly.
   const RATING_TABLE = [[69.6, 400], [73.5, 600], [78.5, 800], [82.5, 1100], [87.1, 1400], [89.7, 1600], [90.4, 1800],
                         [92.1, 2000], [92.3, 2200], [94.8, 2400], [95.3, 2600], [98.3, 2800], [98.7, 3000]];
-  function gameRating(acc) {
+  // One table per review depth (the page's Quick, Standard and Deep): the same
+  // games reviewed deeper score a little lower (by 0.6 to 0.7 points on
+  // average), so the Quick table is shifted by the change measured on pairs of
+  // reviews of the same games (tools/game_rating.js --paired; section 8).
+  const RATING_TABLES = {
+    quick: RATING_TABLE,
+    standard: [[69.3, 400], [73.1, 600], [78.1, 800], [82.0, 1100], [86.6, 1400], [89.1, 1600], [89.8, 1800],
+               [91.4, 2000], [91.7, 2200], [94.1, 2400], [94.5, 2600], [97.5, 2800], [97.9, 3000]],
+    deep: [[69.1, 400], [73.0, 600], [77.9, 800], [81.9, 1100], [86.5, 1400], [88.9, 1600], [89.7, 1800],
+           [91.3, 2000], [91.6, 2200], [94.0, 2400], [94.4, 2600], [97.4, 2800], [97.8, 3000]],
+  };
+  function gameRating(acc, depth = 'quick') {
     if (acc === null) return null;
-    const t = RATING_TABLE;
+    const t = RATING_TABLES[depth] || RATING_TABLE;
     if (acc <= t[0][0]) return t[0][1];
     for (let i = 1; i < t.length; i++) {
       if (acc <= t[i][0]) {
@@ -251,7 +265,120 @@
   }
   const mateFor = (p, white) => (p.mate && (white ? p.mate > 0 : p.mate < 0) ? Math.abs(p.mate) : 0);
 
-  // One sentence on why the move got its rating, from the engine's lines.
+  // ---- board geometry, for naming tactics ----
+  const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+  const STEPS = { n: [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]],
+                  k: [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]],
+                  b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
+  const raysOf = (t) => (t === 'b' ? STEPS.b : t === 'r' ? STEPS.r : STEPS.b.concat(STEPS.r));
+  const square = (f, r) => (f >= 0 && f < 8 && r >= 0 && r < 8 ? f + 8 * r : -1);
+  // The squares the piece on square i attacks (a pawn: its two capture squares).
+  function attacks(board, i) {
+    const p = board[i];
+    if (!p) return [];
+    const t = p.toLowerCase(), f = i % 8, r = i >> 3, out = [];
+    if (t === 'p') {
+      for (const df of [-1, 1]) { const j = square(f + df, r + (isWhite(p) ? 1 : -1)); if (j >= 0) out.push(j); }
+      return out;
+    }
+    if (t === 'n' || t === 'k') {
+      for (const [df, dr] of STEPS[t]) { const j = square(f + df, r + dr); if (j >= 0) out.push(j); }
+      return out;
+    }
+    for (const [df, dr] of raysOf(t)) {
+      for (let k = 1; k < 8; k++) {
+        const j = square(f + df * k, r + dr * k);
+        if (j < 0) break;
+        out.push(j);
+        if (board[j]) break;
+      }
+    }
+    return out;
+  }
+  // The squares of one side's pieces that attack square sq.
+  function attackers(board, sq, white) {
+    const out = [];
+    for (let i = 0; i < 64; i++) if (board[i] && isWhite(board[i]) === white && attacks(board, i).includes(sq)) out.push(i);
+    return out;
+  }
+  const worth = (p) => (p.toLowerCase() === 'k' ? 100 : VALUE[p.toLowerCase()]);
+  // A piece (not the king) attacked by the other side, and either undefended
+  // or attacked by something worth less.
+  function hanging(board, sq) {
+    const p = board[sq];
+    if (!p || p.toLowerCase() === 'k') return false;
+    const atk = attackers(board, sq, !isWhite(p));
+    if (!atk.length) return false;
+    if (!attackers(board, sq, isWhite(p)).length) return true;
+    return Math.min(...atk.map((i) => worth(board[i]))) < worth(p);
+  }
+  // The pieces a fork by the piece on sq hits: two or more of the king (a
+  // check), pieces worth more than it, and undefended pieces (not pawns).
+  function forkBy(board, sq) {
+    const p = board[sq];
+    if (!p) return null;
+    const white = isWhite(p), v = worth(p);
+    const hits = attacks(board, sq).filter((j) => {
+      const q = board[j];
+      if (!q || isWhite(q) === white || q.toLowerCase() === 'p') return false;
+      return q.toLowerCase() === 'k' || worth(q) > v || !attackers(board, j, !white).length;
+    });
+    return hits.length >= 2 ? hits.map((j) => board[j].toLowerCase()).sort((a, b) => worth(b) - worth(a)) : null;
+  }
+  // A pin by the slider on sq: an enemy piece in its line with the king, or
+  // a piece worth more, behind it.
+  function pinBy(board, sq) {
+    const p = board[sq];
+    if (!p || !'brq'.includes(p.toLowerCase())) return null;
+    const white = isWhite(p), f = sq % 8, r = sq >> 3;
+    for (const [df, dr] of raysOf(p.toLowerCase())) {
+      let front = '';
+      for (let k = 1; k < 8; k++) {
+        const j = square(f + df * k, r + dr * k);
+        if (j < 0) break;
+        const q = board[j];
+        if (!q) continue;
+        if (isWhite(q) === white) break;
+        if (!front) { front = q.toLowerCase(); if (front === 'k' || front === 'p') break; continue; }
+        const behind = q.toLowerCase();
+        if (behind === 'k' || worth(q) > worth(front)) return { front, behind };
+        break;
+      }
+    }
+    return null;
+  }
+  const after1 = (board, uci) => applyMove(board, uci);
+  const forkAfter = (board, uci) => forkBy(after1(board, uci), sqIdx(uci.slice(2, 4)));
+  const pinAfter = (board, uci) => pinBy(after1(board, uci), sqIdx(uci.slice(2, 4)));
+  // "the king and the rook", "the queen, the rook and the bishop"
+  const both = (types) => {
+    const names = types.map((t) => 'the ' + NAME[t]);
+    return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+  };
+  // A mate by a rook or queen on the back rank of the mated king.
+  function backRank(board, uci) {
+    const p = board[sqIdx(uci.slice(0, 2))], to = sqIdx(uci.slice(2, 4));
+    if (!p || !'rq'.includes(p.toLowerCase())) return false;
+    const king = board.findIndex((q) => q === (isWhite(p) ? 'k' : 'K'));
+    return king >= 0 && (to >> 3) === (king >> 3) && ((to >> 3) === 0 || (to >> 3) === 7);
+  }
+  // How the opponent's reply wins material, when it is a simple tactic: a
+  // piece left hanging, a fork or a pin.
+  function punishment(board, reply, san, white) {
+    if (!reply || !san) return '';
+    const to = sqIdx(reply.slice(2, 4)), victim = board[to];
+    if (victim && isWhite(victim) === white && hanging(board, to)) {
+      return `It leaves the ${NAME[victim.toLowerCase()]} on ${reply.slice(2, 4)} hanging: ${san} takes it.`;
+    }
+    const fork = forkAfter(board, reply);
+    if (fork) return `It allows a fork: ${san} hits ${both(fork)}.`;
+    const pin = pinAfter(board, reply);
+    if (pin) return `It allows a pin: ${san} pins the ${NAME[pin.front]} to the ${NAME[pin.behind]}.`;
+    return '';
+  }
+
+  // One sentence on why the move got its rating, from the engine's lines (and,
+  // in a review, the opponent's threat before the move: plies[k - 1].threat).
   function reason(k, review, plies, moves) {
     const x = review.grades[k], prev = plies[k - 1], here = plies[k], white = x.white;
     const boards = replay(moves.slice(0, k)), before = boards[k - 1], after = boards[k];
@@ -259,6 +386,8 @@
     if (here.term === 'checkmate') return 'Checkmate.';
     if (here.term === 'draw') return 'The game ends in a draw here.';
     const theyMate = mateFor(here, !white), weMissed = mateFor(prev, white);
+    const reply = here.pvUci && here.pvUci[0], replySan = here.pv && here.pv[0];
+    const ignored = prev.threat && prev.threat.uci && reply === prev.threat.uci;
     switch (x.g) {
       case 'brilliant': {
         const gave = materialChange(before, boardAfter(after, here.pvUci, 4), white);
@@ -273,23 +402,65 @@
       default:
         break;
     }
-    if (theyMate) return `It allows mate in ${theyMate}: ${pv(here, theyMate * 2 - 1)}.`;
+    if (theyMate) {
+      if (theyMate === 1 && reply && backRank(after, reply)) return `It allows a back-rank mate: ${replySan}.`;
+      if (ignored && theyMate === 1) return `It ignores the threat of mate: ${replySan}.`;
+      return `It allows mate in ${theyMate}: ${pv(here, theyMate * 2 - 1)}.`;
+    }
     if (weMissed && x.g === 'miss') return `It misses mate in ${weMissed} with ${prev.san}.`;
     const lost = materialChange(before, boardAfter(after, here.pvUci, 4), white);
-    if (WEAK.includes(x.g) && lost.net < 0 && lost.words) return `It loses ${lost.words}${here.pv && here.pv[0] ? ` after ${here.pv[0]}` : ''}.`;
+    if (WEAK.includes(x.g) && lost.net < 0 && lost.words) {
+      if (ignored) return `It ignores the threat ${replySan}, which wins ${lost.words}.`;
+      return punishment(after, reply, replySan, white) || `It loses ${lost.words}${replySan ? ` after ${replySan}` : ''}.`;
+    }
     if (x.g === 'miss') {
+      const fork = prev.pvUci && prev.pvUci[0] ? forkAfter(before, prev.pvUci[0]) : null;
+      if (fork) return `It misses a fork: ${prev.san} would hit ${both(fork)}.`;
       const could = materialChange(before, boardAfter(before, prev.pvUci, 4), white);
       return could.net > 0 && could.words ? `It misses a chance to win ${could.words} with ${prev.san}.`
         : `It misses a chance to take over with ${prev.san}.`;
     }
-    if (WEAK.includes(x.g)) return x.after < 40 && x.before >= 40 ? 'It hands the opponent the better game.' : 'It gives away part of the advantage.';
-    const capture = !!before[sqIdx(moves[k - 1].slice(2, 4))] || moves[k - 1].length > 4;
+    if (WEAK.includes(x.g)) {
+      if (ignored) return `It ignores the threat ${replySan}.`;
+      return x.after < 40 && x.before >= 40 ? 'It hands the opponent the better game.' : 'It gives away part of the advantage.';
+    }
+    const move = moves[k - 1];
+    const fork = forkAfter(before, move), pin = pinAfter(before, move);
+    const capture = !!before[sqIdx(move.slice(2, 4))] || move.length > 4;
     const won = capture ? materialChange(before, boardAfter(after, here.pvUci, 5), white) : { net: 0 };
+    if (fork && !mateFor(here, !white)) return `A fork: it hits ${both(fork)}.`;
     if (won.net > 0 && won.words) return `It wins ${won.words}.`;
+    if (pin) return `It pins the ${NAME[pin.front]} to the ${NAME[pin.behind]}.`;
     if (x.after >= 70) return 'It keeps a winning position.';
     if (x.after >= 55) return 'It keeps the advantage.';
     if (x.after >= 45) return 'It keeps the balance.';
     return 'It holds on in a difficult position.';
+  }
+
+  // "Best was ...", with what the best move does, when its line shows it.
+  function bestNote(k, review, plies, moves) {
+    const x = review.grades[k], prev = plies[k - 1], here = plies[k], white = x.white;
+    if (!prev || !prev.san) return '';
+    const boards = replay(moves.slice(0, k)), before = boards[k - 1], after = boards[k];
+    const best = prev.pvUci && prev.pvUci[0], san = prev.san, mate = mateFor(prev, white);
+    if (mate === 1) return `Best was ${san}, checkmate.`;
+    if (mate) return `Best was ${san}, with mate in ${mate}.`;
+    const reply = here.pvUci && here.pvUci[0], t = prev.threat;
+    const safety = (from) => { const p = before[sqIdx(from)]; return p ? `Best was ${san}, moving the ${NAME[p.toLowerCase()]} to safety.` : ''; };
+    if (t && t.uci && reply === t.uci && (!prev.pvUci || prev.pvUci[1] !== t.uci)) {
+      // the move played let the threat through, and the best line does not
+      if (best && best.slice(0, 2) === t.uci.slice(2, 4)) return safety(best.slice(0, 2)) || `Best was ${san}.`;
+      return `Best was ${san}, which stops ${t.san}.`;
+    }
+    const fork = best ? forkAfter(before, best) : null;
+    if (fork) return `Best was ${san}, a fork of ${both(fork)}.`;
+    const gain = materialChange(before, boardAfter(before, prev.pvUci, 4), white);
+    if (gain.net > 0 && gain.words) return `Best was ${san}, winning ${gain.words}.`;
+    if (reply && best) {  // the move left a piece hanging that the best move takes to safety
+      const to = sqIdx(reply.slice(2, 4)), victim = after[to];
+      if (victim && isWhite(victim) === white && hanging(after, to) && best.slice(0, 2) === reply.slice(2, 4)) return safety(best.slice(0, 2));
+    }
+    return `Best was ${san}.`;
   }
 
   // ---- analysis entries ----
@@ -308,8 +479,8 @@
   const endPly = (turn, legal, status) => ({ turn, legal, book: [], inBook: false, term: status === 'checkmate' ? 'checkmate' : 'draw' });
 
   const api = { RATINGS, WEAK, KEY_MOMENTS, GOOD, REVIEW, winChance, scoreChance, whiteChance, moveAccuracy, accuracyOf,
-                rateGame, phaseOf, phaseRating, gameRating, RATING_TABLE, reason, replay, applyMove, positionHash, material,
-                plyFromAnalysis, endPly, materialChange };
+                rateGame, phaseOf, phaseRating, gameRating, RATING_TABLE, RATING_TABLES, reason, bestNote, replay, applyMove, positionHash, material,
+                plyFromAnalysis, endPly, materialChange, openingName, attacks, attackers, hanging, forkBy, pinBy, backRank };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TekoReview = api;
 })(this);

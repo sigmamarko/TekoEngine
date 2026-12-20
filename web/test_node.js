@@ -98,11 +98,9 @@ createTeko({ wasmBinary }).then((M) => {
   // The human-like move choice ("chess.com feel"): the lowest level goes by
   // appearances and sometimes leaves its attacked queen; the top level does not
   const queenHit = 'e2e4 d7d5 e4d5 d8d5 b1c3';
-  const low = [], high = [];
-  for (let i = 0; i < 16; i++) {
-    low.push(think(queenHit, 3000, 0, 1, 0, 0));
-    high.push(think(queenHit, 3000, 0, 1, 0, 100));
-  }
+  const low = [], high = [];  // level 0 leaves it about a quarter of the time, so 40 tries all but always show it
+  for (let i = 0; i < 40; i++) low.push(think(queenHit, 3000, 0, 1, 0, 0));
+  for (let i = 0; i < 16; i++) high.push(think(queenHit, 3000, 0, 1, 0, 100));
   const legalHere = state(queenHit).legal.map((m) => m.uci);
   assert.ok(low.concat(high).every((r) => r.ok && !r.book && legalHere.includes(r.best)), 'legal, book-free human-like moves');
   assert.ok(low.some((r) => !r.best.startsWith('d5')), 'level 0 sometimes leaves its queen: ' + low.map((r) => r.san).join(' '));
@@ -134,6 +132,24 @@ createTeko({ wasmBinary }).then((M) => {
   assert.strictEqual(BOOK.pick(['a2a3'], 50), null, 'out of book after an odd move');
   assert.ok(BOOK.moves(['e2e4', 'b8c6', 'g1f3', 'e7e5']).some(([m]) => m === 'f1c4'), 'transpositions meet (1.e4 Nc6 2.Nf3 e5)');
   console.log(`human book: ${bookLines.length} lines, ${BOOK.size()} positions; first moves ${JSON.stringify(firsts)}`);
+
+  // The review's tactics and threats: a fork, a pin, a hanging piece and a
+  // back-rank mate on built boards; the threat after 3.Qh5 is Qxf7#
+  const R = require('./review-core.js');
+  const board = (fen) => { const x = new Array(64).fill(null); fen.split('/').forEach((row, i) => { let f = 0; for (const ch of row) { if (ch >= '1' && ch <= '8') f += +ch; else x[(7 - i) * 8 + f++] = ch; } }); return x; };
+  const at = (sq) => 'abcdefgh'.indexOf(sq[0]) + 8 * (+sq[1] - 1);
+  assert.deepStrictEqual(R.forkBy(board('r3k3/2N5/8/8/8/8/8/4K3'), at('c7')), ['k', 'r'], 'a knight fork of king and rook');
+  assert.strictEqual(R.forkBy(board('r3k3/8/2N5/8/8/8/8/4K3'), at('c6')), null, 'no fork');
+  assert.deepStrictEqual(R.pinBy(board('4k3/8/2n5/1B6/8/8/8/4K3'), at('b5')), { front: 'n', behind: 'k' }, 'a pin to the king');
+  assert.strictEqual(R.hanging(board('4k3/8/8/4n3/3P4/8/8/4K3'), at('e5')), true, 'a knight attacked by a pawn');
+  assert.strictEqual(R.hanging(board('4k3/8/5p2/4n3/8/8/8/4K3'), at('e5')), false, 'a knight nobody attacks');
+  assert.strictEqual(R.backRank(board('6k1/5ppp/8/8/8/8/8/4R1K1'), 'e1e8'), true, 'a back-rank mate');
+  const threat = JSON.parse(M.cwrap('teko_threat', 'string', ['string', 'number'])('e2e4 e7e5 f1c4 b8c6 d1h5', 100000));
+  assert.strictEqual(threat.best, 'h5f7', 'the threat after 3.Qh5 is Qxf7#: ' + JSON.stringify(threat));
+  assert.strictEqual(JSON.parse(M.cwrap('teko_threat', 'string', ['string', 'number'])('e2e4 f7f6 d1h5', 100000)).none, true, 'no threat to find in check');
+  for (const [d, t] of Object.entries(R.RATING_TABLES)) {
+    assert.ok(t.every((row, i) => !i || (row[0] > t[i - 1][0] && row[1] > t[i - 1][1])), 'the ' + d + ' rating table rises');
+  }
 
   // A timed search from a middlegame position
   const mid = 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6';

@@ -55,7 +55,14 @@ the link can open it.
   ← → Home End keys, to step through earlier positions. **Copy PGN** copies
   the game for any chess program.
 * **Game review:** when a game ends, **Review game** has TekoEngine go back
-  over every move. It takes about 0.2 seconds a position.
+  over every move.
+  * **Depth:** Quick, Standard (the default) or Deep, searching 250,000,
+    1 million or 2.5 million positions a move.
+    * A quick pass always comes first, about 0.2 seconds a move, and the
+      review is ready when it ends.
+    * At Standard or Deep, every move is then analysed again, and the
+      ratings and numbers sharpen as you watch (about 0.6 or 1.5 seconds a
+      move).
   * **Ratings:** every move gets one of these ratings, each with its own
     symbol in a coloured circle. The symbol shows on the corner of the moved
     piece's square, next to the move in the move list and in the
@@ -76,12 +83,20 @@ the link can open it.
     the key moves marked. Click or drag along the graph, or jump from one
     key moment to the next.
   * **Explanations:** for the shown move, the panel gives:
-    * why it got its rating ("It loses a knight after Bxe5", "It allows mate
-      in 2", "It misses a chance to win a rook");
-    * the best move and its line, and the line after the move played;
-    * how the winning chances changed.
+    * why it got its rating, with the tactic named when there is one:
+      * "It leaves the knight on e5 hanging: Bxe5 takes it";
+      * "It allows a fork: Nc7+ hits the king and the rook";
+      * "It allows a pin", "It allows a back-rank mate";
+      * "It misses a fork", "It allows mate in 2";
+    * the threat the move ignored, found by letting the opponent move twice
+      ("It ignores the threat of mate: Qxf7#");
+    * what the best move does ("Best was g6, which stops Qxf7#", "Best was
+      Nxe5, winning a pawn", "moving the knight to safety");
+    * the best line, the line after the move played, and how the winning
+      chances changed.
 
-    A green arrow shows the better move.
+    A green arrow shows the better move. **Show best line** plays it out on
+    the board, move by move.
   * **Engine lines:** the engine's three best lines for the position shown.
   * **Explore:** move a piece on the board of a reviewed game to try a line
     of your own. The engine's lines and evaluation follow as you go.
@@ -160,7 +175,15 @@ the link can open it.
     and shake when wrong.
   * All of this follows the system's reduced-motion setting.
 * The bar beside the board shows the engine's evaluation from White's side,
-  and the panel shows the line it expects.
+  with the score at the end of the side ahead, and the panel shows the line
+  it expects.
+* **Your games** (the clock button at the top):
+  * every finished game is kept in your browser: the last 50, with the
+    reviews of the 10 most recent;
+  * the panel lists them with the result, the opening, the date and your
+    accuracy, under your record ("18 games: 7 wins, 3 draws, 8 losses");
+  * **Open** puts a game back on the board to step through, explore,
+    review or retry. A reviewed game comes back with its review.
 * **Looks** (in Settings):
   * five board colours: Green, Brown, Blue, Grey and Purple;
   * four piece styles: Classic, Flat, Wood and Glass (the same shapes, with

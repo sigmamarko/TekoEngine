@@ -8,6 +8,8 @@
 //                      human 0-100 plays like a person of that level (see human_move)
 //   teko_analyse(moves, nodes, lines)  a neutral, book-free analysis for the game review,
 //                      with up to 5 best lines (MultiPV)
+//   teko_threat(moves, nodes)  the opponent's threat: its best move if it could move
+//                      again (after a null move), for the review's "it ignores the threat"
 //   teko_new_game()    forget the hash table and histories
 // The build is single-threaded (TEKO_SINGLE_THREAD): a search runs to the end
 // inside teko_think, so the page calls it from a Web Worker.
@@ -322,6 +324,43 @@ EMSCRIPTEN_KEEPALIVE const char* teko_init() {
     init_engine();
     TT.resize(32);
     Out = std::string(engine_name()) + " " + engine_version();
+    return Out.c_str();
+}
+
+// The opponent's threat in a position: the move it would play if it could
+// move again, after a null move, from a neutral, book-free search. There is
+// none to find in check, where a null move is not possible.
+EMSCRIPTEN_KEEPALIVE const char* teko_threat(const char* moves, int nodes) {
+    Position pos;
+    if (!build_position(pos, moves)) {
+        Out = "{\"ok\":false}";
+        return Out.c_str();
+    }
+    if (pos.checkers()) {
+        Out = "{\"ok\":true,\"none\":true}";
+        return Out.c_str();
+    }
+    pos.do_null_move();
+    if (!MoveList<LEGAL>(pos).size()) {
+        pos.undo_null_move();
+        Out = "{\"ok\":true,\"none\":true}";
+        return Out.c_str();
+    }
+    Defense = DefenseConfig{};
+    Defense.enabled = false;
+    Threads.useBook = false;
+    Threads.skill = 100;
+    Threads.multiPV = 1;
+    SearchLimits limits;
+    limits.startTime = now();
+    limits.nodes = uint64_t(std::clamp(nodes, 1000, 5000000));
+    SearchResult r = Search::run(pos, limits);
+    Threads.useBook = true;
+    std::ostringstream os;
+    os << "{\"ok\":true,\"none\":false,\"depth\":" << r.depth << ","
+       << line_fields(pos, r.score, r.pv.empty() ? std::vector<Move>{r.bestMove} : r.pv) << "}";
+    pos.undo_null_move();
+    Out = os.str();
     return Out.c_str();
 }
 

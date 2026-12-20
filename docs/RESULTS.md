@@ -425,6 +425,28 @@ The page maps a game's accuracy to a rating by interpolating this table. The
 * **It is TekoEngine's scale.** The games were engine against engine. A
   human with the same accuracy need not have the same rating.
 
+**Deeper reviews.** The page's review can sharpen its quick pass (250,000
+nodes a position, the table above) with a Standard (1 million) or Deep
+(2.5 million) pass. A deeper search judges the same moves a little
+differently, so each depth has its own table.
+
+* **Method** (`tools/game_rating.js --rereview` and `--paired`): the games
+  above were reviewed again, then both sides of each game were compared.
+  * Standard: 3 games per strength, 84 pairs.
+  * Deep: 2 games at 7 strengths (400 to 2800), 28 pairs.
+* **The table:** the quick table, shifted by a straight-line fit of the
+  accuracy change over Elo (the pairs are few at each strength).
+
+| Depth | Pairs | Mean accuracy change | Change per 1000 Elo |
+|---|---|---|---|
+| Standard | 84 | −0.59 | −0.19 |
+| Deep | 28 | −0.70 | −0.15 |
+
+* **Small changes:** about 0.6 to 0.9 accuracy points, or 30 to 60 Elo of
+  game rating in the middle of the scale.
+* **Single strengths are noisy:** one ranged from +0.6 to −2.5. The
+  straight-line fit smooths them.
+
 ## 9. Chess.com feel: human-like play at an online-rating number
 
 The page has two strength scales. **Real feel** is the measured engine scale

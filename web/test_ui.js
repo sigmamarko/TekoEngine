@@ -30,8 +30,8 @@ async function waitYourMove(page, timeout = 20000) {
 async function waitMoves(page, n, timeout = 20000) {
   await page.waitForFunction((k) => document.querySelectorAll('#moves .mv').length === k, n, { timeout });
 }
-async function restore(page, state) {
-  await page.evaluate((s) => localStorage.setItem('teko-play-v1', JSON.stringify(s)), state);
+async function restore(page, state) {  // a quick review unless the test asks for another depth
+  await page.evaluate((s) => localStorage.setItem('teko-play-v1', JSON.stringify({ reviewDepth: 'quick', ...s })), state);
   await page.reload();
 }
 
@@ -293,6 +293,7 @@ async function restore(page, state) {
 
   // 13b. Game review: TekoEngine rates every move of the finished game
   assert.ok(!(await page.$eval('#gr', (el) => el.hidden)), 'the review card shows once the game is over');
+  assert.strictEqual(await page.getAttribute('#grDepth [data-depth=quick]', 'aria-pressed'), 'true', 'a quick review here');
   await page.click('#grStart');
   await page.waitForSelector('#accYou', { timeout: 30000 });
   const accYou = +(await page.textContent('#accYou')), accEngine = +(await page.textContent('#accEngine'));
@@ -309,8 +310,16 @@ async function restore(page, state) {
   await page.locator('#moves .mv').nth(5).click();
   assert.strictEqual(await page.textContent('#status'), '3… Nf6 is a blunder');
   await page.waitForFunction(() => document.querySelectorAll('#badges .ri').length === 1 && document.querySelector('#badges .ri.q-blunder[data-sq="f6"]'));
+  // once the threats are in: the move ignored Qxf7#, which the best move stops
+  await page.waitForFunction(() => document.getElementById('info').textContent.includes('which stops Qxf7#'), null, { timeout: 20000 });
   const why = await page.textContent('#info');
-  assert.ok(why.startsWith('It allows mate in 1') && why.includes('Best was '), why);
+  assert.ok(/^It ignores the threat of mate: Qxf7#\. Best was g6, which stops Qxf7#\./.test(why), why);
+  // the best line plays itself on the board
+  await page.click('#altActs [data-act=bestline]');
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Best line');
+  await page.waitForFunction(() => /^Best line: 3… g6/.test(document.getElementById('info').textContent), null, { timeout: 15000 });
+  await page.click('#live');
+  await page.locator('#moves .mv').nth(5).click();
   assert.ok(await page.locator('#arrows g').count() >= 1, 'an arrow shows the better move');
   const annotated = (await page.evaluate(() => {
     document.getElementById('resCopy').click();  // PGN with the ratings, read back from the clipboard
@@ -450,6 +459,41 @@ async function restore(page, state) {
   assert.ok(!(await strip.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'no horizontal overflow with the strip');
   await strip.screenshot({ path: OUT + '/phone-strip.png', fullPage: true });
   await pc.close();
+
+  // 13g. Your games: finished games are kept with their result, open again with
+  // their review, and can be deleted
+  await page.click('#historyBtn');
+  await page.waitForSelector('#historyBox:not([hidden])');
+  assert.ok((await page.locator('#histList .hrow').count()) >= 2, 'finished games are listed');
+  assert.ok(/^\d+ games?: \d+ wins?, /.test(await page.textContent('#histStats')), await page.textContent('#histStats'));
+  await page.locator('#historyBox .card').screenshot({ path: OUT + '/history.png' });
+  const won = page.locator('#histList .hrow', { hasText: 'accuracy' }).filter({ hasText: 'Win' }).first();
+  await won.locator('[data-open]').click();  // a game is in progress: it asks first
+  assert.strictEqual(await won.locator('[data-open]').textContent(), 'Leave this game?');
+  await won.locator('[data-open]').click();
+  await page.waitForSelector('#historyBox', { state: 'hidden' });
+  await page.waitForSelector('#accYou', { timeout: 10000 });  // its review is back at once
+  assert.strictEqual(await page.locator('#moves .mv').nth(5).locator('.ri.q-blunder').count(), 1, 'the reopened review');
+  await page.click('#historyBtn');
+  await page.waitForSelector('#historyBox:not([hidden])');
+  const listed = await page.locator('#histList .hrow').count();
+  await page.locator('#histList .hrow [data-del]').last().click();
+  assert.strictEqual(await page.locator('#histList .hrow').count(), listed - 1, 'a game deleted');
+  await page.click('#historyClose');
+  await page.waitForSelector('#historyBox', { state: 'hidden' });
+
+  // 13h. A standard review: the quick pass first, then every rating sharpens (the
+  // sharpening bar grows in place)
+  await restore(page, { moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'], color: 'w', level: 'full', defensive: true, flipped: false, reviewDepth: 'standard' });
+  await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
+  await page.click('#resReview');
+  await page.waitForSelector('#accYou', { timeout: 30000 });
+  await page.waitForSelector('#grSharp:not([hidden])', { timeout: 10000 });
+  await page.evaluate(() => { document.getElementById('grSharpBar').dataset.probe = '1'; });
+  await page.waitForFunction(() => { const b = document.getElementById('grSharpBar'); return !b || b.dataset.probe !== '1' || +b.getAttribute('aria-valuenow') >= 2 || document.getElementById('grSharp').hidden; }, null, { timeout: 20000 });
+  assert.strictEqual(await page.$eval('#grSharpBar', (e) => e.dataset.probe), '1', 'the sharpening bar is updated in place');
+  await page.waitForSelector('#grSharp', { state: 'hidden', timeout: 30000 });
+  assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('teko-review-v1')).depth), 'standard', 'a standard review is kept');
 
   // 14. Layouts: 720 px pane (two columns), phones, dark theme
   const shoot = async (w, h, name, mobile) => {
