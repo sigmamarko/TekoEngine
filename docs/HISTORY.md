@@ -57,8 +57,8 @@ methods. The design itself is in [DEFENSE.md](DEFENSE.md).
     That estimate was measured on 168 games at known strengths. The strength limit was
     measured against Stockfish's rated levels, and checked at 1600 and 2400 Elo (54%
     and 48% against Stockfish set to the same Elo), in 1,696 games.
-11. **Human-like play.** A player rated 800 to 1200 on Chess.com found the measured
-    levels about 600 Elo too strong for their numbers, so the page got a second scale.
+11. **Human-like play.** An online player found the measured levels about 600 Elo too
+    strong for their numbers, so the page got a second scale.
     * Each move is judged in three ways: at a glance, by a quick look and by a deeper
       search. Like a person, the engine considers only some of the moves. Weak levels
       go by the glance, so they grab material and hang pieces.

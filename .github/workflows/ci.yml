@@ -12,6 +12,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  public:  # the moment the repository becomes public, so that the page gets its web address
 
 permissions:
   contents: read
