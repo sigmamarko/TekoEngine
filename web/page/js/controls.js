@@ -25,7 +25,7 @@ const twoColumns = window.matchMedia('(min-width: 700px)');
 const placeReview = () => {
   const card = $('gr');
   if (twoColumns.matches) { if (card.parentElement !== $('playCol')) $('playCol').appendChild(card); }
-  else if (card.previousElementSibling !== $('movesCard')) $('movesCard').after(card);
+  else if (card.previousElementSibling !== $('panel')) $('panel').after(card);
 };
 
 // ---- settings ----
@@ -134,8 +134,7 @@ function initGameButtons() {
     resetResign();
     resign();
   });
-  $('newGame').addEventListener('click', () => { resetResign(); newGame(); });
-  $('again').addEventListener('click', () => { resetResign(); newGame(); });
+  for (const id of ['newGame', 'again', 'rematch']) $(id).addEventListener('click', () => { resetResign(); newGame(); });
   $('undo').addEventListener('click', () => { resetResign(); takeBack(); });
   $('view').addEventListener('click', () => { S.closed = closeKey(); $('result').hidden = true; });
   $('resCopy').addEventListener('click', copyPgn);
@@ -237,6 +236,11 @@ function initNavigation() {
   $('navNext').addEventListener('click', () => go(shownN() + 1));
   $('navLast').addEventListener('click', () => go(S.moves.length));
   $('live').addEventListener('click', () => go(S.alt ? S.alt.base : S.moves.length));
+  $('moves').addEventListener('scroll', (e) => {  // on phones: a soft edge where the strip of moves goes on (style.css)
+    const m = e.currentTarget, soft = (px) => Math.max(0, Math.min(20, px)) + 'px';
+    m.style.setProperty('--before', soft(m.scrollLeft));
+    m.style.setProperty('--after', soft(m.scrollWidth - m.clientWidth - m.scrollLeft));
+  }, { passive: true });
   $('moves').addEventListener('click', (e) => {
     const b = e.target.closest('.mv');
     if (b) go(+b.dataset.ply);

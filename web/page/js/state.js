@@ -19,12 +19,14 @@ export const S = {
   reviewDepth: 'standard',             // how deep the review sharpens after its quick pass
   gameId: '',                          // this game's entry in your games (history.js)
   reviewRun: 0,                        // bumped to cancel a review in progress
-  reviewWanted: false,                 // Review game was clicked before the engine was ready
   lineRun: 0,                          // bumped to stop a best line being played
 };
 
-// The game and the settings survive a reload.
+// The game and the settings survive a reload. So does the engine's last answer
+// about the position (S.st), to show the whole game while the engine starts.
 const KEY = 'teko-play-v1';
+const isState = (st) => typeof st.fen === 'string' && typeof st.status === 'string' && Array.isArray(st.legal) &&
+  Array.isArray(st.history) && st.history.every((san) => typeof san === 'string');
 try {
   const d = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (d) {
@@ -48,6 +50,8 @@ try {
     if (typeof d.gameId === 'string') S.gameId = d.gameId;
     if (d.resigned === 'w' || d.resigned === 'b') S.resigned = d.resigned;
     S.flipped = typeof d.flipped === 'boolean' ? d.flipped : S.color === 'b';
+    if (d.st && isState(d.st) && d.st.history.length === S.moves.length) S.st = d.st;
+    if (d.evalWhite && (Number.isFinite(d.evalWhite.cp) || Number.isFinite(d.evalWhite.mate))) S.evalWhite = d.evalWhite;
   }
 } catch (e) {}
 if (!S.gameId) S.gameId = newId();
@@ -56,16 +60,17 @@ export const save = () => {
     localStorage.setItem(KEY, JSON.stringify({ moves: S.moves, color: S.color, scale: S.scale, cf: S.cf, elo: S.elo, defensive: S.defensive, liveRate: S.liveRate,
                                                flipped: S.flipped, sound: S.sound, resigned: S.resigned,
                                                board: S.board, pieces: S.pieces, page: S.page, setOpen: S.setOpen,
-                                               reviewDepth: S.reviewDepth, gameId: S.gameId }));
+                                               reviewDepth: S.reviewDepth, gameId: S.gameId, evalWhite: S.evalWhite,
+                                               st: S.st && S.st.history.length === S.moves.length ? S.st : null }));
   } catch (e) {}
 };
 
-// The board colours, piece style and page theme, on the page's root element.
+// The board colours, piece style and theme, on the page's root element (index.html
+// sets the saved ones before the first paint).
 export function applyLooks() {
   const root = document.documentElement;
   root.dataset.board = S.board;
   root.dataset.pieces = S.pieces;
-  if (S.page === 'auto') delete root.dataset.theme;
-  else root.dataset.theme = S.page;
+  root.dataset.page = S.page;
 }
 applyLooks();

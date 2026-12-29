@@ -11,7 +11,7 @@ import { S } from './state.js';
 import { toast } from './ui.js';
 import { call } from './engine.js';
 import { closeKey, over } from './game.js';
-import { addLive, forgetRatings, liveCache, ratings, reviewFor } from './ratings.js';
+import { addLive, forgetRatings, isPly, liveCache, ratings, reviewFor, saveLive } from './ratings.js';
 import { renderReview } from './review-card.js';
 import { renderAll } from './render.js';
 import { ensurePos } from './explore.js';
@@ -23,7 +23,7 @@ export function restoreReview() {
   try {
     const d = JSON.parse(localStorage.getItem(REVIEW_KEY) || 'null');
     if (d && [1, 2, 3].includes(d.v) && d.key === closeKey() && Array.isArray(d.plies) && d.plies.length === S.moves.length + 1 &&
-        d.plies.every((p) => p && (p.turn === 'w' || p.turn === 'b') && Array.isArray(p.book))) {
+        d.plies.every(isPly)) {
       S.review = { key: d.key, nodes: d.nodes, plies: d.plies, done: true, depth: DEPTH_ORDER.includes(d.depth) ? d.depth : 'quick', sharp: null };
     }
   } catch (e) {}
@@ -45,7 +45,6 @@ const saveReview = () => {
 // The review: a quick pass, ready as soon as it ends; the opponent's threat
 // before each weak move; then, at a deeper setting, every position again.
 export async function startReview() {
-  if (!S.ready) { S.reviewWanted = true; return; }
   if (!over() || reviewFor()) return;
   const key = closeKey(), moves = S.moves.slice(), gen = ++S.reviewRun, lines = TekoReview.REVIEW.lines;
   const ended = S.resigned ? '' : S.st.status;  // decided on the board: mate or a draw
@@ -146,6 +145,7 @@ export async function liveQueue() {
   liveBusy = false;
   if (a && a.ok) {
     addLive(key, TekoReview.plyFromAnalysis(a));
+    if (k === S.moves.length) saveLive();
     renderAll();
     liveQueue();
   }

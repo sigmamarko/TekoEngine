@@ -157,6 +157,14 @@ createTeko({ wasmBinary }).then((M) => {
     assert.ok(t.every((row, i) => !i || (row[0] > t[i - 1][0] && row[1] > t[i - 1][1])), 'the ' + d + ' rating table rises');
   }
 
+  // The page asks for every script in js/ at once, so that they load side by side
+  const html = fs.readFileSync(path.join(WEB, 'page', 'index.html'), 'utf8');
+  const preloads = [...html.matchAll(/<link rel="modulepreload" href="js\/([^"]+)">/g)].map((x) => x[1]);
+  assert.deepStrictEqual([...preloads, 'main.js'].sort(), fs.readdirSync(path.join(WEB, 'page', 'js')).sort(), 'index.html preloads every script');
+  // and its icon is the sign that the page draws
+  const icon = fs.readFileSync(path.join(WEB, 'page', 'icon.svg'), 'utf8').match(/<path .*(?=<\/svg>)/)[0];
+  assert.ok(html.includes(icon), 'icon.svg shows the sign in index.html');
+
   // A timed search from a middlegame position
   const mid = 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6';
   const t0 = Date.now();

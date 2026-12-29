@@ -38,16 +38,20 @@ export function addLive(key, ply) {
   liveVersion++;
   if (liveCache.size > 3000) liveCache.delete(liveCache.keys().next().value);
 }
-export function liveRatings() {
-  if (!S.liveRate) return null;
-  const movesKey = S.moves.join(' ');
-  if (liveMemo && liveMemo.movesKey === movesKey && liveMemo.version === liveVersion) return liveMemo.r;
+function livePlies() {  // from the start of the game as far as they go
   const plies = [];
   for (let k = 0; k <= S.moves.length; k++) {
     const p = liveCache.get(S.moves.slice(0, k).join(' '));
     if (!p) break;
     plies.push(p);
   }
+  return plies;
+}
+export function liveRatings() {
+  if (!S.liveRate) return null;
+  const movesKey = S.moves.join(' ');
+  if (liveMemo && liveMemo.movesKey === movesKey && liveMemo.version === liveVersion) return liveMemo.r;
+  const plies = livePlies();
   let r = null;
   if (plies.length >= 2) {
     try { r = Object.assign(TekoReview.rateGame(plies, S.moves.slice(0, plies.length - 1), OPENINGS), { plies }); } catch (e) { r = null; }
@@ -55,6 +59,20 @@ export function liveRatings() {
   liveMemo = { movesKey, version: liveVersion, r };
   return r;
 }
+
+// They survive a reload, like the game itself.
+const LIVE_KEY = 'teko-live-v1';
+export function saveLive() {
+  try { localStorage.setItem(LIVE_KEY, JSON.stringify({ moves: S.moves, plies: livePlies() })); } catch (e) {}
+}
+export function restoreLive() {
+  try {
+    const d = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null');
+    if (d && Array.isArray(d.moves) && Array.isArray(d.plies) && d.plies.every(isPly)) d.plies.forEach((p, k) => addLive(d.moves.slice(0, k).join(' '), p));
+  } catch (e) {}
+}
+// An analysis as review-core.js stores it (plyFromAnalysis)
+export const isPly = (p) => !!p && (p.turn === 'w' || p.turn === 'b') && Array.isArray(p.book);
 
 export const sideOf = (k) => (k % 2 ? 'w' : 'b');
 const movesWhere = (test) => { const r = ratings(), out = []; if (r) for (let k = 1; k < r.grades.length; k++) if (test(r.grades[k], k)) out.push(k); return out; };

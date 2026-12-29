@@ -9,7 +9,7 @@ import { FULL_SET, isWhite, turnAfter, VALUE } from './chess.js';
 import { S } from './state.js';
 import { $, motionOff, phone, pieceSvg, POP, POP_EASE, ratingIcon, SOUND_OFF, SOUND_ON } from './ui.js';
 import {
-  analysisMode, linesCache, myTurn, over, posKey, reviewing, sanList, scaleOf, shownBoard, shownN, strengthDesc,
+  analysisMode, fresh, linesCache, myTurn, over, posKey, reviewing, sanList, scaleOf, shownBoard, shownN, strengthDesc,
   strengthName, strengthVal
 } from './game.js';
 import { rating, ratings, reviewDone } from './ratings.js';
@@ -41,7 +41,8 @@ export function renderPlayers() {
       return `<div class="ava you ${c}">${pieceSvg(c === 'w' ? 'K' : 'k')}</div>` +
         `<div class="who"><b>You</b><small>${c === 'w' ? 'White' : 'Black'}</small></div><div class="caps">${taken(c)}</div>`;
     }
-    const sub = S.busy ? 'Thinking…' : strengthName() + (S.defensive ? ' · defensive' : ' · neutral');
+    const sub = (S.busy ? 'Thinking…' : strengthName() + (S.defensive ? ' · defensive' : ' · neutral'))
+      .split(/(?= · )/).map((part) => `<span>${part}</span>`).join('');  // where space is short, the last parts go first
     return '<div class="ava eng"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg></div>' +
       `<div class="who"><b>TekoEngine</b><small>${sub}</small></div><div class="caps">${taken(c)}</div>${progress()}`;
   };
@@ -63,6 +64,7 @@ let movesBuilt = false;
 export function renderMoves() {
   const h = sanList(), n = shownN(), list = $('moves'), anim = movesBuilt && !motionOff.matches;
   list.classList.toggle('rated', S.liveRate || !!ratings());
+  list.classList.toggle('none', !S.moves.length);
   while (moveEls.length > h.length) {
     const m = moveEls.pop();
     m.b.remove();
@@ -140,7 +142,9 @@ export function renderControls() {
   $('liveRate').checked = S.liveRate;
   $('undo').disabled = !S.ready || !S.moves.length;
   $('hint').disabled = analysisMode() || !myTurn() || S.hinting;
-  $('resign').disabled = !S.ready || over() || !S.moves.length;
+  $('resign').disabled = !S.ready || !S.moves.length;
+  $('resign').hidden = over();
+  $('rematch').hidden = !over();  // New game takes Resign's place
   const n = shownN();
   $('navFirst').disabled = $('navPrev').disabled = n === 0;
   $('navNext').disabled = $('navLast').disabled = n === S.moves.length;
@@ -149,23 +153,27 @@ export function renderControls() {
   $('soundIco').innerHTML = S.sound ? SOUND_ON : SOUND_OFF;
 }
 
-// The bar shows TekoEngine's own (cautious) view during the game, and the
-// review's neutral view of the shown position once the game is reviewed.
+// The bar shows TekoEngine's own (cautious) view during the game. Once the game
+// is over it shows the neutral view of the position on the board, from the
+// review or from the engine lines, and the result if the game ended there.
 export function renderEval() {
-  let e = S.evalWhite, pct = null, text = '';
-  const rv = reviewDone();
-  if (S.alt) {
-    const a = linesCache.get(posKey());
-    if (!a || !a.ok) return;  // keeps the last value until the analysis is in
-    if (a.terminal) { pct = a.terminal === 'checkmate' ? (a.turn === 'w' ? 0 : 100) : 50; text = a.terminal; }
-    else { const sg = a.turn === 'w' ? 1 : -1; e = a.mate ? { mate: sg * a.mate } : { cp: sg * a.score }; }
-  } else if (rv) {
+  let e = S.evalWhite, end = '', turn = '';
+  const rv = S.alt ? null : reviewDone();
+  if (rv) {
     const p = rv.plies[shownN()];
-    if (p.term === 'checkmate') { pct = p.turn === 'w' ? 0 : 100; text = `checkmate, ${p.turn === 'w' ? 'Black' : 'White'} wins`; }
-    else if (p.term === 'draw') { pct = 50; text = 'drawn'; }
-    else e = p.mate ? { mate: p.mate } : { cp: p.cp };
+    [e, end, turn] = [p.mate ? { mate: p.mate } : { cp: p.cp }, p.term, p.turn];
+  } else if (S.alt || over()) {
+    const a = linesCache.get(posKey()), atEnd = !S.alt && !reviewing();
+    if (a) {
+      const sg = a.turn === 'w' ? 1 : -1;
+      [e, end, turn] = [a.mate ? { mate: sg * a.mate } : { cp: sg * a.score }, a.terminal, a.turn];
+    } else if (!atEnd) return;  // keeps the last value until the engine lines are in
+    else if (fresh() && S.st.status !== 'playing') [end, turn] = [S.st.status, S.st.turn];
   }
-  if (pct === null) pct = !e ? 50 : e.mate ? (e.mate > 0 ? 100 : 0) : 100 / (1 + Math.exp(-e.cp / 300));
+  let pct = 50, text = '';
+  if (end === 'checkmate') { pct = turn === 'w' ? 0 : 100; text = `checkmate, ${turn === 'w' ? 'Black' : 'White'} wins`; }
+  else if (end) text = 'drawn';
+  else if (e) pct = e.mate ? (e.mate > 0 ? 100 : 0) : 100 / (1 + Math.exp(-e.cp / 300));
   $('evalfill').style.height = pct.toFixed(1) + '%';
   $('evalbar').setAttribute('aria-label', 'Evaluation: ' + (text || fmtEval(e)));
   // The score at the end of the side ahead: 1.3, M3, or the result

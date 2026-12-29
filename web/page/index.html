@@ -6,19 +6,77 @@
   SPDX-License-Identifier: GPL-3.0-or-later
   Source code: https://github.com/sigmamarko/TekoEngine
 -->
-<html lang="en">
+<html lang="en" class="loading">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play TekoEngine</title>
-<meta name="claude:search" content="Play chess in the browser against TekoEngine, a defensive chess engine compiled to WebAssembly. Drag or click pieces on a green board in a walnut frame, queue premoves, mark squares and draw arrows, choose your colour and one of five strengths, ask for a hint, take moves back, step through the game, resign or copy it as PGN, with move sounds, captured pieces and an evaluation bar. A chess computer, chess bot or play-chess page.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Play chess in the browser against TekoEngine, a chess engine built to be hard to beat. Choose your colour and any strength from beginner to full, drag or click the pieces, ask for a hint or take moves back. Every move can be rated as you play, and a finished game gets a full review: accuracy, key moments, the better moves, and your mistakes to retry. A chess computer, chess bot, chess trainer or play-chess page, with several boards and piece styles, light and dark.">
+<meta name="description" content="Play chess in your browser against TekoEngine, a free chess engine built to be hard to beat. Choose any strength, then go through your game move by move.">
+<meta name="theme-color" content="#1d533d" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f2a1f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play TekoEngine">
+<meta property="og:description" content="A free chess engine built to be hard to beat. Play it in your browser at any strength, then go through your game move by move.">
+<meta property="og:url" content="https://sigmamarko.github.io/TekoEngine/">
+<meta property="og:image" content="https://sigmamarko.github.io/TekoEngine/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chess position on TekoEngine's board">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  { // Before the first paint: your saved board and colours (js/state.js does the rest)
+    const root = document.documentElement;
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem('teko-play-v1'));
+      if (saved && saved.board) root.dataset.board = saved.board;
+      if (saved && (saved.page === 'light' || saved.page === 'dark')) root.dataset.page = saved.page;
+    } catch (e) {}
+    // The fonts: on a first visit the board comes first, later the browser has them at hand
+    const fonts = document.createElement('link');
+    fonts.rel = 'stylesheet';
+    fonts.href = 'fonts.css';
+    if (saved) {
+      fonts.setAttribute('blocking', 'render');
+      document.head.append(fonts);
+    } else addEventListener('DOMContentLoaded', () => document.head.append(fonts));
+    // "loading" keeps what isn't filled in yet out of sight; js/main.js takes it away
+    addEventListener('load', () => {
+      if (!root.classList.contains('loading')) return;
+      root.classList.remove('loading');
+      document.getElementById('status').textContent = 'The page did not load completely. Please reload it.';
+    });
+  }
+</script>
 <link rel="stylesheet" href="style.css">
 <script defer src="shared/openings.js"></script>
 <script defer src="shared/review-core.js"></script>
 <script defer src="shared/human-book.js"></script>
+<!-- every file in js/, so that they load side by side -->
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/chess.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/ratings.js">
+<link rel="modulepreload" href="js/sound.js">
+<link rel="modulepreload" href="js/board.js">
+<link rel="modulepreload" href="js/coach.js">
+<link rel="modulepreload" href="js/panels.js">
+<link rel="modulepreload" href="js/status.js">
+<link rel="modulepreload" href="js/review-card.js">
+<link rel="modulepreload" href="js/render.js">
+<link rel="modulepreload" href="js/pgn.js">
+<link rel="modulepreload" href="js/explore.js">
+<link rel="modulepreload" href="js/history.js">
+<link rel="modulepreload" href="js/review.js">
+<link rel="modulepreload" href="js/play.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/controls.js">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -49,6 +107,7 @@
   <button class="iconbtn" id="historyBtn" aria-label="Your games" title="Your games"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
   <button class="iconbtn" id="sound" aria-pressed="true" aria-label="Move sounds" title="Move sounds"><svg class="ico" viewBox="0 0 24 24" id="soundIco"></svg></button>
 </header>
+<noscript><p class="nojs">Playing needs JavaScript. Please switch it on for this page.</p></noscript>
 
 <main>
   <section class="play" id="playCol" aria-label="Game">
@@ -65,47 +124,51 @@
             <div class="resicon" id="resIcon"></div>
             <h2 id="resultTitle">Game over</h2>
             <p id="resultText"></p>
-            <div class="acts"><button class="primary" id="resReview">Review game</button><button id="again">Play again</button><button id="view">See the board</button><button id="resCopy">Copy PGN</button></div>
+            <button class="primary wide" id="resReview">Review game</button>
+            <div class="quiet"><button id="again">Play again</button><button id="view">See the board</button><button id="resCopy">Copy PGN</button></div>
           </div>
         </div>
       </div>
     </div>
     <div class="player" id="pBottom"></div>
     <div class="tools">
-      <button id="undo"><svg class="ico" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Take back</span></button>
-      <button id="hint"><svg class="ico" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg><span>Hint</span></button>
+      <button id="undo" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Take back</span></button>
+      <button id="hint" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg><span>Hint</span></button>
       <button id="flip"><svg class="ico" viewBox="0 0 24 24"><path d="M7 20V4"/><path d="m3 8 4-4 4 4"/><path d="M17 4v16"/><path d="m21 16-4 4-4-4"/></svg><span>Flip</span></button>
-      <button id="resign"><svg class="ico" viewBox="0 0 24 24"><path d="M5 22V4"/><path d="M5 4h12l-2.5 4.5L17 13H5"/></svg><span id="resignLabel">Resign</span></button>
+      <button id="resign" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M5 22V4"/><path d="M5 4h12l-2.5 4.5L17 13H5"/></svg><span id="resignLabel">Resign</span></button>
+      <button id="rematch" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New game</span></button>
     </div>
   </section>
 
   <aside>
-    <section class="card" aria-live="polite">
-      <p class="status" id="status">Loading TekoEngine…</p>
-      <p class="info" id="info"></p>
-      <p class="pv" id="pv"></p>
-      <div class="coach" id="coach" hidden>
-        <div class="coach-ava" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#mark"/></svg></div>
-        <div class="bubble"><div class="bubin" id="bubble"></div></div>
-      </div>
-      <div class="acts altacts" id="altActs" hidden></div>
-      <div class="elines" id="elines" hidden></div>
-      <button class="small" id="live" hidden>Back to the game</button>
-    </section>
+    <div class="panel" id="panel">
+      <section class="card" aria-live="polite">
+        <p class="status" id="status"></p>
+        <p class="info" id="info"></p>
+        <p class="pv" id="pv"></p>
+        <div class="coach" id="coach" hidden>
+          <div class="coach-ava" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#mark"/></svg></div>
+          <div class="bubble"><div class="bubin" id="bubble"></div></div>
+        </div>
+        <div class="acts altacts" id="altActs" hidden></div>
+        <div class="elines" id="elines" hidden></div>
+        <button class="small" id="live" hidden>Back to the game</button>
+      </section>
 
-    <section class="card" id="movesCard">
-      <div class="cardhead">
-        <h2>Moves</h2>
-        <button class="small" id="copyPgn"><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy PGN</button>
-      </div>
-      <div class="moves" id="moves"></div>
-      <div class="nav">
-        <button id="navFirst" aria-label="Start position" title="Start position (Home)"><svg class="ico" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="m18 6-7 6 7 6"/></svg></button>
-        <button id="navPrev" aria-label="Previous move" title="Previous move (←)"><svg class="ico" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-        <button id="navNext" aria-label="Next move" title="Next move (→)"><svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button id="navLast" aria-label="Current position" title="Current position (End)"><svg class="ico" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="m6 6 7 6-7 6"/></svg></button>
-      </div>
-    </section>
+      <section class="card" id="movesCard">
+        <div class="cardhead">
+          <h2>Moves</h2>
+          <button class="small" id="copyPgn"><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy PGN</button>
+        </div>
+        <div class="moves" id="moves"></div>
+        <div class="nav">
+          <button id="navFirst" aria-label="Start position" title="Start position (Home)"><svg class="ico" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="m18 6-7 6 7 6"/></svg></button>
+          <button id="navPrev" aria-label="Previous move" title="Previous move (←)"><svg class="ico" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button id="navNext" aria-label="Next move" title="Next move (→)"><svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button id="navLast" aria-label="Current position" title="Current position (End)"><svg class="ico" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="m6 6 7 6-7 6"/></svg></button>
+        </div>
+      </section>
+    </div>
 
     <section class="card" id="gr" hidden>
       <div class="cardhead">
@@ -118,44 +181,44 @@
     <section class="card" id="setCard">
       <h2 class="foldhead"><button class="fold" id="setFold" aria-expanded="true" aria-controls="setBody"><span>Settings</span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
       <div id="setBody">
-      <span class="label" id="colorLabel">You play</span>
-      <div class="seg" role="group" aria-labelledby="colorLabel">
-        <button id="asWhite" aria-pressed="true"><svg class="pc w" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>White</button>
-        <button id="asBlack" aria-pressed="false"><svg class="pc b" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>Black</button>
-      </div>
-      <div class="lvlhead"><span class="label" id="levelLabel">Strength</span><output id="eloOut" for="elo"></output></div>
-      <div class="seg scaleseg" role="group" aria-label="Rating scale"><button id="scaleCf" aria-pressed="true">Chess.com feel</button><button id="scaleReal" aria-pressed="false">Real feel</button></div>
-      <input type="range" class="elo" id="elo" aria-labelledby="levelLabel">
-      <div class="levels" id="levels" role="radiogroup" aria-labelledby="levelLabel"></div>
-      <p class="lvldesc" id="lvlDesc"></p>
-      <label class="toggle">
-        <input type="checkbox" id="defensive" checked>
-        <span><b>Defensive mode</b><small>Values a draw at +0.40, steers toward drawish positions when it stands worse and guards its king extra carefully. Off: the neutral engine.</small></span>
-      </label>
-      <label class="toggle">
-        <input type="checkbox" id="liveRate">
-        <span><b>Rate moves as you play</b><small>Every move, yours and TekoEngine's, gets its rating symbol on the board and in the move list, and a coach notes what your move was and why.</small></span>
-      </label>
-      <span class="label" id="boardLabel">Board</span>
-      <div class="swatches" id="boards" role="radiogroup" aria-labelledby="boardLabel"></div>
-      <span class="label" id="piecesLabel">Pieces</span>
-      <div class="pstyles" id="pieceStyles" role="radiogroup" aria-labelledby="piecesLabel"></div>
-      <span class="label" id="pageLabel">Page</span>
-      <div class="seg three" id="pageThemes" role="group" aria-labelledby="pageLabel"><button data-page="auto" aria-pressed="true">Auto</button><button data-page="light" aria-pressed="false">Light</button><button data-page="dark" aria-pressed="false">Dark</button></div>
-      <button class="primary wide" id="newGame">New game</button>
+        <span class="label" id="colorLabel">You play</span>
+        <div class="seg" role="group" aria-labelledby="colorLabel">
+          <button id="asWhite" aria-pressed="true"><svg class="pc w" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>White</button>
+          <button id="asBlack" aria-pressed="false"><svg class="pc b" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>Black</button>
+        </div>
+        <div class="lvlhead"><span class="label" id="levelLabel">Strength</span><output id="eloOut" for="elo"></output></div>
+        <div class="seg scaleseg" role="group" aria-label="Rating scale"><button id="scaleCf" aria-pressed="true">Chess.com feel</button><button id="scaleReal" aria-pressed="false">Real feel</button></div>
+        <input type="range" class="elo" id="elo" aria-labelledby="levelLabel">
+        <div class="levels" id="levels" role="radiogroup" aria-labelledby="levelLabel"></div>
+        <p class="lvldesc" id="lvlDesc"></p>
+        <label class="toggle">
+          <input type="checkbox" id="defensive" checked>
+          <span><b>Defensive mode</b><small>Values a draw at +0.40, steers toward drawish positions when it stands worse and guards its king extra carefully. Off: the neutral engine.</small></span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="liveRate">
+          <span><b>Rate moves as you play</b><small>Every move, yours and TekoEngine's, gets its rating symbol on the board and in the move list, and a coach explains yours.</small></span>
+        </label>
+        <span class="label" id="boardLabel">Board</span>
+        <div class="swatches" id="boards" role="radiogroup" aria-labelledby="boardLabel"></div>
+        <span class="label" id="piecesLabel">Pieces</span>
+        <div class="pstyles" id="pieceStyles" role="radiogroup" aria-labelledby="piecesLabel"></div>
+        <span class="label" id="pageLabel">Theme</span>
+        <div class="seg three" id="pageThemes" role="group" aria-labelledby="pageLabel"><button data-page="auto" aria-pressed="true">Auto</button><button data-page="light" aria-pressed="false">Light</button><button data-page="dark" aria-pressed="false">Dark</button></div>
+        <button class="primary wide" id="newGame">New game</button>
       </div>
     </section>
   </aside>
-</main>
 
-<section class="about">
-  <h2>How TekoEngine plays</h2>
-  <div class="facts">
-    <div class="fact"><b>+0.40</b><span>is what a draw is worth to TekoEngine in defensive mode, so when it stands worse it steers toward drawish positions.</span></div>
-    <div class="fact"><b>5.7 fewer</b><span>losses per hundred games when defending worse positions against a stronger engine, pooled over four tests.</span></div>
-    <div class="fact"><b>3,050–3,150</b><span>its strength on Stockfish 16's limited-strength scale at 10 s + 0.1 s a game, on one thread as on this page.</span></div>
-  </div>
-</section>
+  <section class="about">
+    <h2>How TekoEngine plays</h2>
+    <div class="facts">
+      <div class="fact"><b>+0.40</b><span>is what a draw is worth to TekoEngine in defensive mode, so when it stands worse it steers toward drawish positions.</span></div>
+      <div class="fact"><b>5.7 fewer</b><span>losses per hundred games when defending worse positions against a stronger engine, pooled over four tests.</span></div>
+      <div class="fact"><b>3,050–3,150</b><span>its strength on Stockfish 16's limited-strength scale at 10 s + 0.1 s a game, on one thread as on this page.</span></div>
+    </div>
+  </section>
+</main>
 
 <footer>
   <p>TekoEngine runs on your device, and your games and settings stay in this browser.</p>

@@ -1,15 +1,19 @@
 // Runs TekoEngine (WebAssembly, web/build.sh) off the page's main thread.
 // Messages in:  {id, cmd: 'state' | 'think' | 'analyse' | 'threat' | 'newGame', args}
-// Messages out: {type: 'ready', version} once, then {id, result} or {id, error}
+// Messages out: {type: 'ready', version} or {type: 'error', message} once, and
+//               {id, result} or {id, error} for each question
 //
 // Copyright (C) 2026 sigmamarko
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Both files of the engine download side by side
+const wasm = fetch('teko.wasm').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`teko.wasm: ${r.status}`))));
 importScripts('teko.js');
 
 let api = null;
+const early = [];  // questions asked before the engine was ready
 
-createTeko()
+wasm.then((wasmBinary) => createTeko({ wasmBinary }))
   .then((M) => {
     api = {
       init: M.cwrap('teko_init', 'string', []),
@@ -20,15 +24,13 @@ createTeko()
       threat: M.cwrap('teko_threat', 'string', ['string', 'number']),
     };
     postMessage({ type: 'ready', version: api.init() });
+    early.forEach(answer);
   })
   .catch((err) => postMessage({ type: 'error', message: String(err) }));
 
-onmessage = (e) => {
-  const { id, cmd, args } = e.data;
-  if (!api) {
-    postMessage({ id, error: 'engine not ready' });
-    return;
-  }
+onmessage = (e) => { if (api) answer(e.data); else early.push(e.data); };
+
+function answer({ id, cmd, args }) {
   try {
     let result = null;
     if (cmd === 'newGame') api.newGame();
@@ -42,4 +44,4 @@ onmessage = (e) => {
   } catch (err) {
     postMessage({ id, error: String(err) });
   }
-};
+}

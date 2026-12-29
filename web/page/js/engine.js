@@ -7,7 +7,8 @@ let worker = null, lastId = 0;
 const pending = new Map();  // question id -> its promise's {resolve, reject}
 
 // Asks the engine something: 'state', 'think', 'analyse', 'threat' or 'newGame'
-// (see engine/engine-worker.js). It answers one question at a time, in order.
+// (see engine/engine-worker.js). It answers one question at a time, in order;
+// questions asked while it starts wait until it is ready.
 export const call = (cmd, args = {}) => new Promise((resolve, reject) => {
   const id = ++lastId;
   pending.set(id, { resolve, reject });
@@ -20,12 +21,12 @@ export function startEngine({ ready, failed }) {
   worker.onmessage = (e) => {
     const d = e.data;
     if (d.type === 'ready') { ready(); return; }
-    if (d.type === 'error') { failed('The engine could not start: ' + d.message); return; }
+    if (d.type === 'error') { failed(`The engine could not start (${d.message}).`); return; }
     const p = pending.get(d.id);
     if (!p) return;
     pending.delete(d.id);
     if (d.error) p.reject(new Error(d.error));
     else p.resolve(d.result);
   };
-  worker.onerror = () => failed('The engine could not start in this browser.');
+  worker.onerror = () => failed('The engine could not start.');
 }

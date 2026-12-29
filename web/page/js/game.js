@@ -86,7 +86,7 @@ export const scaleOf = () => SCALES[S.scale];
 export const strengthVal = () => (S.scale === 'cf' ? S.cf : S.elo);
 export const strengthName = () => {
   const v = strengthVal();
-  return !v ? 'Full strength' : S.scale === 'cf' ? `${v} · chess.com feel` : `${v} Elo · real feel`;
+  return !v ? 'Full strength' : S.scale === 'cf' ? `${v} · Chess.com feel` : `${v} Elo · Real feel`;
 };
 export const strengthDesc = () => {
   const v = strengthVal();
@@ -95,7 +95,7 @@ export const strengthDesc = () => {
   const style = v <= 1000 ? 'natural-looking moves, but it hangs pieces and misses threats'
     : v <= 1600 ? 'sensible moves, with the odd blunder and missed tactic'
     : 'solid moves that still miss a deeper tactic now and then';
-  return `Meant to feel like an online player rated about ${v} on chess.com: ${style}, as people at that level do. An estimate, not an official rating.`;
+  return `Meant to feel like an online player rated about ${v} on Chess.com: ${style}, as people at that level do. An estimate, not an official rating.`;
 };
 // What the engine is asked to play: a Real-feel Elo, or a human-like level.
 export const engineArgs = () => {

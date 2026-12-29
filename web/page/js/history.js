@@ -17,6 +17,7 @@ let games = [];
 try {
   const d = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
   if (Array.isArray(d)) games = d.filter((g) => g && typeof g.id === 'string' && Array.isArray(g.moves) && g.result);
+  for (const g of games) g.strength = String(g.strength).replace('chess.com', 'Chess.com').replace('real feel', 'Real feel');  // as earlier versions wrote it
 } catch (e) {}
 function saveGames() {
   let kept = 0;
@@ -78,10 +79,10 @@ export function renderHistory() {
   $('histList').innerHTML = games.map((g) => {
     const kind = g.result.kind === 'you' ? ['win', 'Win'] : g.result.kind === 'draw' ? ['draw', 'Draw'] : ['loss', 'Loss'];
     const meta = [g.opening, `${Math.ceil(g.moves.length / 2)} moves`, when(g.date)];
-    if (g.acc && typeof g.acc.you === 'number') meta.push(`accuracy ${g.acc.you.toFixed(1)}`);
+    const why = g.result.text + (g.acc && typeof g.acc.you === 'number' ? ` Accuracy ${g.acc.you.toFixed(1)}.` : '');
     return `<div class="hrow" data-id="${esc(g.id)}"><span class="hres ${kind[0]}">${kind[1]}</span>` +
-      `<div class="hmain"><b>You (${g.color === 'w' ? 'White' : 'Black'}) vs TekoEngine · ${esc(g.strength)}</b><small>${esc(meta.filter(Boolean).join(' · '))}</small>` +
-      `<small class="hwhy">${esc(g.result.text)}</small></div>` +
+      `<div class="hmain"><b>You (${g.color === 'w' ? 'White' : 'Black'}) vs ${esc(g.strength)}</b><small>${esc(meta.filter(Boolean).join(' · '))}</small>` +
+      `<small class="hwhy">${esc(why)}</small></div>` +
       `<button class="small" data-open="${esc(g.id)}">Open</button>` +
       `<button class="small hdel" data-del="${esc(g.id)}" aria-label="Delete this game" title="Delete"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button></div>`;
   }).join('');

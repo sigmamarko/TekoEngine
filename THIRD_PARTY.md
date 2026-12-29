@@ -47,6 +47,19 @@ licence (MIT).
     Copyright (c) 2016-2025 by Jon Dart
     Source: https://github.com/jdart1/Fathom
 
+## Fonts
+
+`web/page/fonts.css` holds the browser page's two fonts, trimmed to the signs
+the page uses by `tools/make_fonts.py`:
+
+* [Inter](https://github.com/rsms/inter): Copyright 2016-2020 The Inter Project
+  Authors
+* [Archivo](https://github.com/Omnibus-Type/Archivo): Copyright 2020 The Archivo
+  Project Authors
+
+Both are under the SIL Open Font License, version 1.1, which is in
+`web/page/fonts-license.txt`.
+
 ## Opening names
 
 `web/page/shared/openings.js` is made from the ECO classification in the npm

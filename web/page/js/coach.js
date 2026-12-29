@@ -67,6 +67,7 @@ export function applyCoach(want) {
   coachKey = want.key;
   box.hidden = false;
   const h0 = first ? 0 : bub.offsetHeight, was = coachRows;
+  bub.style.minHeight = want.key.endsWith('|...') ? h0 + 'px' : '';  // while it is typing, it keeps the last note's size
   bub.innerHTML = want.rows.join('');
   coachRows = want.rows;
   if (motionOff.matches) return;

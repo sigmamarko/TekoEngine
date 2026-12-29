@@ -9,7 +9,7 @@ import { turnAfter } from './chess.js';
 import { S } from './state.js';
 import { $, esc, ICONS, put, ratingIcon, sink } from './ui.js';
 import {
-  analysisMode, closeKey, fresh, linesCache, moveLabel, over, posKey, posMoves, result, reviewing, shownN
+  closeKey, fresh, linesCache, moveLabel, posKey, posMoves, result, reviewing, sanList, shownN
 } from './game.js';
 import { rating, ratings, reviewDone, sideOf } from './ratings.js';
 import { applyCoach, coachNote } from './coach.js';
@@ -33,27 +33,32 @@ function statusBody(status, info, pv) {
     $('resultText').textContent = res.text;
     $('resIcon').innerHTML = ICONS[res.kind];
   }
-  $('live').hidden = S.alt ? S.alt.mode !== 'explore' : !reviewing();
-  put($('live'), { textContent: S.alt ? 'Back to the game' : res ? 'Final position' : 'Back to the game', innerHTML: null });
+  $('live').hidden = S.alt ? S.alt.mode !== 'explore' : !reviewing() || !!res;
+  $('panel').classList.toggle('steady', !!res);
   renderAltActs();
-  renderLines();
-  if (S.failed) { status.textContent = S.failed; return; }
-  if (!S.ready) { status.textContent = 'Loading TekoEngine…'; return; }
+  renderLines(res);
+  if (S.failed) { status.textContent = S.failed; info.textContent = 'Reload the page to try again.'; return; }
+  const wait = () => {
+    status.innerHTML = '<span class="late">Starting the engine…</span>';
+    info.innerHTML = '<span class="prog ind late"><i></i></span>';
+  };
+  if (!S.ready && !fresh()) { wait(); return; }
   if (S.alt && S.alt.mode === 'retry') { explainRetry(status, info); return; }
   if (S.alt) { explainExplore(status, info, pv); return; }
   if (reviewDone()) { explainMove(status, info, pv); return; }
   if (reviewing()) {
     status.textContent = S.view ? `Move ${moveLabel(S.view)}` : 'Start position';
-    info.textContent = over() ? 'An earlier position of the game: move a piece to explore from here.'
+    info.textContent = res ? 'An earlier position of the game: move a piece to explore from here.'
       : 'You are looking at an earlier position. Click the board to go back to the game.';
     return;
   }
-  if (res) status.textContent = res.title;
-  else if (S.busy) status.innerHTML = 'TekoEngine is thinking<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+  if (res) { status.textContent = res.title; info.textContent = res.text; return; }
+  if (!S.ready) { wait(); return S.liveRate && S.moves.length ? coachNote() : null; }
+  if (S.busy) status.innerHTML = 'Thinking<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
   else if (turnAfter(S.moves.length) === S.color) status.textContent = fresh() && S.st.check ? 'Check! Your move' : 'Your move';
   else status.textContent = 'TekoEngine to move';
 
-  const hint = S.hint && S.hint.key === S.moves.join(' ') && !res ? S.hint : null;
+  const hint = S.hint && S.hint.key === S.moves.join(' ') ? S.hint : null, last = S.moves.length;
   if (S.hinting) info.textContent = 'Looking for a good move for you…';
   else if (hint) info.textContent = `Hint: ${hint.san}${hint.book ? ', a book move' : ''}`;
   else if (S.info && S.info.ok) {
@@ -61,8 +66,9 @@ function statusBody(status, info, pv) {
     info.textContent = r.book ? `TekoEngine played ${r.san} from its opening book`
       : `TekoEngine played ${r.san} · depth ${r.depth} · ${fmtNodes(r.nodes)} positions` + (S.evalWhite ? ` · ${fmtEval(S.evalWhite)}` : '');
     if (!r.book && r.pv.length > 1 && !S.liveRate) pv.textContent = 'Expected line: ' + r.pv.join(' ');
-  } else if (!res && !S.moves.length && S.color === 'w') info.textContent = 'You have White. Make the first move.';
-  return S.liveRate && !res && S.moves.length ? coachNote() : null;
+  } else if (!last) info.textContent = S.color === 'w' ? 'You have White and move first.' : '';
+  else if (sideOf(last) !== S.color) info.textContent = `TekoEngine played ${sanList()[last - 1] || ''}`;
+  return S.liveRate && last ? coachNote() : null;
 }
 
 // A line of moves in SAN with move numbers; `plies` moves were made before it.
@@ -103,19 +109,20 @@ function explainMove(status, info, pv) {
 }
 const fmtLine = (s, l) => (l.mate ? `${s * l.mate > 0 ? '' : '−'}#${Math.abs(l.mate)}`
   : `${s * l.score >= 0 ? '+' : '−'}${(Math.abs(l.score) / 100).toFixed(2)}`);
-function renderLines() {
-  const el = $('elines'), on = analysisMode() && !(S.alt && S.alt.mode === 'retry') && S.ready;
+// The engine's best lines, once the game is over (explore.js works them out).
+function renderLines(res) {
+  const el = $('elines'), on = (!!S.alt || !!res) && !(S.alt && S.alt.mode === 'retry') && !S.failed;
   el.hidden = !on;
-  if (!on) { el.innerHTML = ''; return; }
+  if (!on) { put(el, sink()); return; }
   const a = linesCache.get(posKey());
-  let html = '<h3 class="grh">Engine lines <small>· move a piece to explore</small></h3>';
-  if (!a) html += '<p class="grnote">Thinking…</p>';
+  let html = '<h3 class="grh">Engine lines <small>· move a piece to explore</small></h3><div class="erows">';
+  if (!a) html += `<p class="grnote">${S.ready ? 'Thinking…' : 'Starting the engine…'}</p>`;
   else if (a.terminal) html += `<p class="grnote">${a.terminal === 'checkmate' ? 'Checkmate' : 'Stalemate'}: no moves left.</p>`;
   else {
     const sg = a.turn === 'w' ? 1 : -1, plies = posMoves().length;
     html += a.lines.map((l) => `<div class="eline"><b>${fmtLine(sg, l)}</b><span>${esc(lineText(l.pv.slice(0, 7), plies))}</span></div>`).join('');
   }
-  el.innerHTML = html;
+  put(el, { innerHTML: html + '</div>' });
 }
 function explainExplore(status, info, pv) {
   const base = S.alt.base, line = S.alt.sans;

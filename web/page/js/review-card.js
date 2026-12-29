@@ -27,7 +27,7 @@ function graphSvg(r) {
 
 export function renderReview() {
   const res = result(), rv = reviewFor(), card = $('gr'), body = $('grBody');
-  card.hidden = !S.ready || !res;
+  card.hidden = !res;
   $('grStop').hidden = card.hidden || !rv || rv.done;
   if (card.hidden) return;
   const focused = body.contains(document.activeElement) ? document.activeElement.id || document.activeElement.dataset.ply : undefined;
@@ -71,7 +71,7 @@ export function renderReview() {
   const rate = (side) => {
     if (made[side] < 8 || r.acc[side] === null) return 'Game rating –';
     const real = TekoReview.gameRating(r.acc[side], rv.depth || 'quick');
-    return S.scale === 'cf' ? `Game rating ~${Math.round(realToCf(real) / 50) * 50} (chess.com feel)` : `Game rating ~${real} (real feel)`;
+    return S.scale === 'cf' ? `Game rating ~${Math.round(realToCf(real) / 50) * 50} (Chess.com feel)` : `Game rating ~${real} (Real feel)`;
   };
   const moments = keyMoments(), n = shownN();
   const prevK = [...moments].reverse().find((k) => k < n), nextK = moments.find((k) => k > n);

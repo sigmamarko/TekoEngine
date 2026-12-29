@@ -95,7 +95,7 @@ export function renderBoard() {
     }
   }
   $('frame').classList.toggle('flipped', S.flipped);
-  $('frame').classList.toggle('review', !live);
+  $('frame').classList.toggle('review', !!S.alt || (!live && !over()));  // a ring: not the position you play from
 
   const key = seq.join(' '), len = seq.length;
   if (shown.n >= 0 && !motionOff.matches) {

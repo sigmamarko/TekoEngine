@@ -27,6 +27,7 @@ export async function refresh() {
   if (!st.ok) { S.moves = []; return refresh(); }
   const wasOver = over(), firstLoad = !S.st;
   S.st = st;
+  save();
   if (!wasOver && over() && !firstLoad) {  // the game ended just now (not a finished game reloaded)
     recordGame();
     setTimeout(() => sound('end'), 120);

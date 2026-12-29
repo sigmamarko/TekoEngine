@@ -53,6 +53,7 @@ part('the game review', async ({ page, open }) => {
   await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
   assert.strictEqual(await page.textContent('#resultTitle'), 'You win!');
   assert.strictEqual(await page.textContent('#resultText'), 'Checkmate on move 4.');
+  assert.strictEqual(await page.textContent('#evalnum'), '1-0', 'the evaluation bar shows the result');
   await page.click('#view');
   await page.click('#flip');
   assert.ok(await page.$eval('#result', (el) => el.hidden), 'card stays closed after a re-render');
@@ -145,6 +146,79 @@ part('the game review', async ({ page, open }) => {
   assert.ok(await page.$eval('#gr', (el) => el.hidden), 'take back drops the review');
   assert.strictEqual(await page.locator('#moves .ri').count(), 0, 'no ratings in a game that goes on');
   await page.waitForFunction(() => !document.querySelector('#badges .ri'));
+});
+
+part('nothing jumps', async ({ page, open }) => {
+  // On a slow connection the board comes before the fonts and the engine, and
+  // nothing moves when they arrive: for a new game, one in progress, one rated
+  // as it is played, a finished and a reviewed one
+  const moves = 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6 e1g1 e8g8 b1d2 a7a6'.split(' ');
+  const mate = 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7'.split(' ');
+  const kept = () => page.evaluate(() => ({ ...localStorage })), games = { new: {} };
+  await start(page, { moves });
+  await waitYourMove(page);
+  games['in progress'] = await kept();
+  await start(page, { moves, liveRate: true });
+  await page.waitForFunction((n) => document.querySelectorAll('#moves .mv .ri').length === n && !document.querySelector('.typing'), moves.length, { timeout: 30000 });
+  games.rated = await kept();
+  await start(page, { moves: mate });
+  await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
+  games.finished = await kept();
+  await page.click('#resReview');
+  await page.waitForSelector('#accYou', { timeout: 30000 });
+  games.reviewed = await kept();
+
+  const late = (ms) => async (route) => { await new Promise((ok) => setTimeout(ok, ms)); await route.continue().catch(() => {}); };
+  await Promise.all(Object.entries({ computer: {}, 'narrow window': { viewport: { width: 720, height: 900 } }, phone: PHONE }).map(async ([screen, view]) => {
+    for (const [game, stored] of Object.entries(games)) {
+      const p = await open(view), name = `${game} game, ${screen}`;
+      await p.route(/\/(js|shared)\//, late(40));
+      await p.route(/fonts\.css/, late(400));
+      await p.route(/\.wasm/, late(500));
+      await p.addInitScript((s) => {
+        Object.assign(localStorage, s);
+        window.moved = [];
+        const nameOf = (n) => (n ? n.id || n.className || n.nodeName : '?');
+        new PerformanceObserver((l) => { for (const e of l.getEntries()) window.moved.push([e.value, ...e.sources.map((x) => nameOf(x.node))]); })
+          .observe({ type: 'layout-shift', buffered: true });
+      }, stored);
+      await p.goto(URL, { waitUntil: 'commit' });
+      await p.waitForSelector('.sq');
+      if (game === 'new') {
+        assert.strictEqual(await p.textContent('#status'), 'Starting the engine…');
+      } else if (game === 'rated') {
+        assert.strictEqual(await p.locator('#moves .mv .ri').count(), moves.length, 'the ratings are there at once');
+      }
+      if (game === 'new') {
+        await waitYourMove(p);
+        const [view1, fonts] = await p.evaluate(() => [performance.getEntriesByName('first-contentful-paint')[0].startTime,
+                                                        performance.getEntriesByType('resource').find((e) => e.name.endsWith('fonts.css')).responseEnd]);
+        assert.ok(view1 < fonts, `the first view (${view1 | 0} ms) comes before the fonts (${fonts | 0} ms)`);
+      }
+      await p.waitForFunction(() => !document.querySelector('.late, .typing') && !/^(Starting|Thinking)/m.test(document.getElementById('elines').innerText), null, { timeout: 20000 });
+      await p.waitForTimeout(400);
+      const moved = await p.evaluate(() => window.moved);  // a card that moves by a line of text counts about 0.01
+      assert.ok(moved.reduce((sum, m) => sum + m[0], 0) < 0.001, `${name}: these moved while loading: ${JSON.stringify(moved)}`);
+      if (game === 'reviewed') {  // the step buttons stay where they are from move to move
+        await p.click('#navFirst');
+        const at = () => p.evaluate(() => document.getElementById('navNext').getBoundingClientRect().top + scrollY), top = await at();
+        for (let n = 1; n <= mate.length; n++) {
+          await p.$eval('#navNext', (b) => b.click());
+          assert.ok(Math.abs(await at() - top) < 1, `${name}: the step buttons moved at move ${n}`);
+        }
+      }
+      await p.context().close();
+    }
+  }));
+});
+
+part('when something cannot load', async ({ open }) => {
+  for (const [what, says] of [[/js\/play\.js/, 'The page did not load completely'], [/teko\.wasm/, 'The engine could not start']]) {
+    const p = await open({}, false);
+    await p.route(what, (route) => route.abort());
+    await p.goto(URL);
+    await p.waitForFunction((t) => document.getElementById('status').textContent.startsWith(t), says, { timeout: 15000 });
+  }
 });
 
 part('smooth play and the coach', async ({ page }) => {
@@ -304,6 +378,12 @@ part('retrying mistakes', async ({ page }) => {
   assert.strictEqual(await page.textContent('#status'), 'Retry finished');
   await page.click('#altActs [data-act=exit]');
   assert.ok((await page.textContent('#status')).includes(' is '), 'back in the review');
+  // Once a game is over, New game has taken Resign's place under the board
+  assert.ok(await page.$eval('#resign', (e) => e.hidden));
+  await page.click('#rematch');
+  await waitYourMove(page);
+  assert.strictEqual(await moveCount(page), 0, 'a new game');
+  assert.ok(await page.$eval('#rematch', (e) => e.hidden) && !(await page.$eval('#resign', (e) => e.hidden)));
 });
 
 part('premoves', async ({ page }) => {
@@ -313,7 +393,7 @@ part('premoves', async ({ page }) => {
   await waitYourMove(page);
   await sq(page, 'b2').click();
   await sq(page, 'b3').click();
-  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('TekoEngine is thinking'));
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Thinking'));
   const [x0, y0] = await centreOf(page, 'g1');
   const [x1, y1] = await centreOf(page, 'f3');
   await page.mouse.move(x0, y0);
@@ -392,16 +472,16 @@ part('strengths', async ({ page }) => {
   assert.ok((await page.textContent('#pBottom')).includes('You'));
   await page.click('#levels [data-level=casual]');
   assert.strictEqual(await page.getAttribute('#levels [data-level=casual]', 'aria-checked'), 'true');
-  assert.strictEqual(await page.getAttribute('#scaleCf', 'aria-pressed'), 'true', 'chess.com feel is the default scale');
+  assert.strictEqual(await page.getAttribute('#scaleCf', 'aria-pressed'), 'true', 'Chess.com feel is the default scale');
   const casual = await page.getAttribute('#levels [data-level=casual]', 'data-elo');
   assert.strictEqual(await page.inputValue('#elo'), casual);
-  assert.ok((await page.textContent('#lvlDesc')).includes(`rated about ${casual} on chess.com`));
+  assert.ok((await page.textContent('#lvlDesc')).includes(`rated about ${casual} on Chess.com`));
   // The slider sets any strength in steps of 50; its top end is full strength
   const slide = (v) => page.$eval('#elo', (el, x) => { el.value = x === 'max' ? el.max : x; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   await slide('1450');
   assert.strictEqual(await page.textContent('#eloOut'), '1450');
   assert.strictEqual(await page.locator('#levels [aria-checked=true]').count(), 0, 'no preset is 1450');
-  assert.ok((await page.textContent('#pTop')).includes('1450 · chess.com feel'), 'the engine bar shows the strength');
+  assert.ok((await page.textContent('#pTop')).includes('1450 · Chess.com feel'), 'the engine bar shows the strength');
   await slide('max');
   assert.strictEqual(await page.textContent('#eloOut'), 'Full');
   assert.strictEqual(await page.getAttribute('#levels [data-level=full]', 'aria-checked'), 'true');
@@ -410,7 +490,7 @@ part('strengths', async ({ page }) => {
   assert.strictEqual(await page.getAttribute('#levels [data-level=casual]', 'data-elo'), '1000');
   await page.click('#levels [data-level=casual]');
   assert.strictEqual(await page.textContent('#eloOut'), '1000 Elo');
-  assert.ok((await page.textContent('#pTop')).includes('1000 Elo · real feel'));
+  assert.ok((await page.textContent('#pTop')).includes('1000 Elo · Real feel'));
   await page.click('#scaleCf');
   assert.strictEqual(await page.textContent('#eloOut'), 'Full', 'each scale keeps its own value');
   await page.click('#levels [data-level=casual]');
@@ -483,7 +563,7 @@ part('promotion, older settings', async ({ page }) => {
   await start(page, { moves: ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'g8f6'], color: 'w', level: 'beginner', defensive: true, flipped: false });
   await waitYourMove(page);
   assert.strictEqual(await page.textContent('#eloOut'), await page.getAttribute('#levels [data-level=beginner]', 'data-elo'),
-                     'a level name saved by an earlier version becomes its chess.com-feel rating');
+                     'a level name saved by an earlier version becomes its Chess.com-feel rating');
   await sq(page, 'b7').click();
   await sq(page, 'a8').click();
   await page.waitForSelector('#promo:not([hidden])');
@@ -500,6 +580,12 @@ part('promotion, older settings', async ({ page }) => {
   await waitYourMove(page);
   assert.strictEqual(await page.getAttribute('#scaleReal', 'aria-pressed'), 'true');
   assert.strictEqual(await page.textContent('#eloOut'), '1600 Elo');
+  // Your games names the strengths as the page does now, also where an earlier version wrote them
+  await page.evaluate(() => localStorage.setItem('teko-history-v1', JSON.stringify([{ id: 'old', date: 0, moves: ['e2e4'], color: 'w',
+    strength: '1200 · chess.com feel', result: { kind: 'draw', tag: '1/2-1/2', title: 'Draw', text: 'The game is drawn.' }, opening: '' }])));
+  await page.reload();
+  await page.click('#historyBtn');
+  assert.strictEqual(await page.textContent('#histList .hmain b'), 'You (White) vs 1200 · Chess.com feel');
 });
 
 part('looks', async ({ page }) => {
@@ -515,7 +601,7 @@ part('looks', async ({ page }) => {
   await page.locator('#setCard').screenshot({ path: OUT + '/looks.png' });
   await page.reload();
   await waitYourMove(page);
-  assert.deepStrictEqual(await page.evaluate(() => { const d = document.documentElement.dataset; return [d.board, d.pieces, d.theme]; }),
+  assert.deepStrictEqual(await page.evaluate(() => { const d = document.documentElement.dataset; return [d.board, d.pieces, d.page]; }),
                          ['brown', 'wood', 'dark'], 'the looks are kept');
   assert.strictEqual(await page.getAttribute('#boards [data-board-opt=brown]', 'aria-checked'), 'true');
   await page.screenshot({ path: OUT + '/brown-wood.png' });
@@ -554,10 +640,11 @@ part('layouts', async ({ open }) => {
   const failed = [];
   async function run({ name, run, view }) {
     const t0 = Date.now(), errors = [], contexts = [];
-    const open = async (v = {}) => {  // a page of its own, with its errors watched
+    const open = async (v = {}, watch = true) => {  // a page of its own, with its errors watched
       const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, ...v });
       contexts.push(c);
       const p = await c.newPage();
+      if (!watch) return p;
       p.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
       p.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
       return p;
