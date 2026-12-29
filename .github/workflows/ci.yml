@@ -1,5 +1,5 @@
 # Checks every change: the engine, the program for each system, and the browser
-# version. When all of it passes on main, the page goes to
+# version. When the engine and the browser version pass on main, the page goes to
 # https://sigmamarko.github.io/TekoEngine/.
 #
 # Copyright (C) 2026 sigmamarko
@@ -128,7 +128,7 @@ jobs:
 
   publish:
     name: Publish the page
-    needs: [engine, sanitizers, programs, page]
+    needs: [engine, sanitizers, page]  # not the programs: a free Mac can take long to come
     if: needs.page.outputs.site == 'on' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

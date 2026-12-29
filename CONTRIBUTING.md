@@ -51,8 +51,8 @@ For whoever looks after the repository:
 3. On GitHub, open *Actions*, choose *Release* and press *Run workflow*. That builds and
    checks the program for each system, and puts the downloads under *Releases*.
 
-The page needs none of this. Every change on `main` that passes the checks goes to its
-web address by itself.
+The page needs none of this. Every change on `main` that passes the engine's and the
+page's checks goes to its web address by itself.
 
 ## Licence
 
