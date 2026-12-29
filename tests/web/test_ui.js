@@ -10,7 +10,7 @@
 // Build the page, serve it, then run the test (screenshots go to the folder given):
 //   web/build.sh
 //   python3 -m http.server 8765 --bind 127.0.0.1 -d web/dist &
-//   node web/test_ui.js /tmp/teko-shots
+//   node tests/web/test_ui.js /tmp/teko-shots
 const { chromium } = require('playwright');
 const assert = require('assert');
 const fs = require('fs');
@@ -439,7 +439,7 @@ async function restore(page, state) {  // a quick review unless the test asks fo
                          ['brown', 'wood', 'dark'], 'the looks are kept');
   assert.strictEqual(await page.getAttribute('#boards [data-board-opt=brown]', 'aria-checked'), 'true');
   await page.screenshot({ path: OUT + '/brown-wood.png' });
-  for (const [sel, v] of [['#boards [data-board-opt=green]', 0], ['#pieceStyles [data-pieces-opt=classic]', 0], ['#pageThemes [data-page=auto]', 0]]) await page.click(sel);
+  for (const sel of ['#boards [data-board-opt=green]', '#pieceStyles [data-pieces-opt=classic]', '#pageThemes [data-page=auto]']) await page.click(sel);
 
   // 13f. Phones: the settings fold behind their heading, and the moves are one strip
   // scrolled to the newest move

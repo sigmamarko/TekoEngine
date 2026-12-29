@@ -1,12 +1,14 @@
-// Headless test of the WebAssembly build: node web/test_node.js (after web/build.sh)
+// Headless test of the WebAssembly build, after web/build.sh: node tests/web/test_node.js
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const createTeko = require('./dist/teko.js');
+
+const WEB = path.join(__dirname, '..', '..', 'web');
+const createTeko = require(path.join(WEB, 'dist', 'engine', 'teko.js'));
 
 // Hand over the wasm bytes directly: this Emscripten version would otherwise
 // try Node's fetch() on a file path.
-const wasmBinary = fs.readFileSync(path.join(__dirname, 'dist', 'teko.wasm'));
+const wasmBinary = fs.readFileSync(path.join(WEB, 'dist', 'engine', 'teko.wasm'));
 
 createTeko({ wasmBinary }).then((M) => {
  try {
@@ -120,7 +122,7 @@ createTeko({ wasmBinary }).then((M) => {
 
   // The human opening book (chess.com-feel strengths): every line is legal,
   // picks follow the weights and stop at the level's depth, transpositions meet
-  const BOOK = require('./human-book.js');
+  const BOOK = require(path.join(WEB, 'page', 'shared', 'human-book.js'));
   const bookLines = BOOK.lines();
   assert.ok(bookLines.length >= 150, 'the human book has its lines: ' + bookLines.length);
   for (const line of bookLines) assert.ok(state(line.join(' ')).ok, 'a legal book line: ' + line.join(' '));
@@ -135,7 +137,7 @@ createTeko({ wasmBinary }).then((M) => {
 
   // The review's tactics and threats: a fork, a pin, a hanging piece and a
   // back-rank mate on built boards; the threat after 3.Qh5 is Qxf7#
-  const R = require('./review-core.js');
+  const R = require(path.join(WEB, 'page', 'shared', 'review-core.js'));
   const board = (fen) => { const x = new Array(64).fill(null); fen.split('/').forEach((row, i) => { let f = 0; for (const ch of row) { if (ch >= '1' && ch <= '8') f += +ch; else x[(7 - i) * 8 + f++] = ch; } }); return x; };
   const at = (sq) => 'abcdefgh'.indexOf(sq[0]) + 8 * (+sq[1] - 1);
   assert.deepStrictEqual(R.forkBy(board('r3k3/2N5/8/8/8/8/8/4K3'), at('c7')), ['k', 'r'], 'a knight fork of king and rook');

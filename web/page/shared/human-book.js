@@ -1,7 +1,7 @@
 // TekoEngine's human opening book, for the page's "chess.com feel" strengths:
 // common club openings, so the human-like levels open the way people do
 // (1.e4 e5 2.Nf3 Nc6 3.Bc4, the Sicilian, the London...) instead of working
-// every opening move out. Shared by the page (index.html) and the Node tools
+// every opening move out. Shared by the page and the Node tools
 // (tools/human_feel.js, tools/game_rating.js).
 //
 // The book is a tree of moves in UCI notation, one per line, indented two

@@ -1,6 +1,6 @@
 // Measures the accuracy that the game review gives TekoEngine at known
 // strengths, for the review's estimated game rating (RATING_TABLE in
-// web/review-core.js; docs/RESULTS.md, section 8).
+// web/page/shared/review-core.js; docs/RESULTS.md, section 8).
 //
 // Plays games between two TekoEngine instances at the same UCI_Elo (the
 // browser build, as on the page, with its book off), reviews each game the way
@@ -25,8 +25,9 @@ const fs = require('fs');
 const path = require('path');
 
 const WEB = path.join(__dirname, '..', 'web');
-const R = require(path.join(WEB, 'review-core.js'));
-const OPENINGS = require(path.join(WEB, 'openings.js'));
+const DIST = process.env.TEKO_DIST || path.join(WEB, 'dist');  // TEKO_DIST: measure another build
+const R = require(path.join(WEB, 'page', 'shared', 'review-core.js'));
+const OPENINGS = require(path.join(WEB, 'page', 'shared', 'openings.js'));
 
 function arg(name, fallback) {
   const i = process.argv.indexOf('--' + name);
@@ -109,8 +110,7 @@ async function rereview() {
   const files = arg('rereview', '').split(',').filter(Boolean), nodes = +arg('nodes', '1000000'), per = +arg('per-elo', '3');
   const elos = arg('elos', '') ? arg('elos', '').split(',').map(Number) : null, out = arg('out', 'runs/rating-deep/games.jsonl');
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const dist = process.env.TEKO_DIST || path.join(WEB, 'dist');
-  const M = await require(path.join(dist, 'teko.js'))({ wasmBinary: fs.readFileSync(path.join(dist, 'teko.wasm')) });
+  const M = await require(path.join(DIST, 'engine', 'teko.js'))({ wasmBinary: fs.readFileSync(path.join(DIST, 'engine', 'teko.wasm')) });
   M.cwrap('teko_init', 'string', [])();
   const newGame = M.cwrap('teko_new_game', null, []);
   const state = (m) => JSON.parse(M.cwrap('teko_state', 'string', ['string'])(m));
@@ -169,12 +169,12 @@ async function play() {
   const sides = human ? human.split(',').map((h) => ({ human: +h })) : arg('elos', '1500').split(',').map((e) => ({ elo: +e }));
   const games = +arg('games', '12'), out = arg('out', 'runs/rating/games.jsonl'), maxPlies = +arg('max-plies', '200');
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const M = await require(path.join(process.env.TEKO_DIST || path.join(WEB, 'dist'), 'teko.js'))({ wasmBinary: fs.readFileSync(path.join(process.env.TEKO_DIST || path.join(WEB, 'dist'), 'teko.wasm')) });
+  const M = await require(path.join(DIST, 'engine', 'teko.js'))({ wasmBinary: fs.readFileSync(path.join(DIST, 'engine', 'teko.wasm')) });
   M.cwrap('teko_init', 'string', [])();
   const newGame = M.cwrap('teko_new_game', null, []);
   const state = (m) => JSON.parse(M.cwrap('teko_state', 'string', ['string'])(m));
   const think = (m, side) => JSON.parse(M.cwrap('teko_think', 'string', ['string', 'number', 'number', 'number', 'number', 'number'])(m, 3000, 0, 1, side.elo || 0, side.human === undefined ? -100 : side.human));
-  const BOOK = require(path.join(process.env.TEKO_DIST || path.join(WEB, 'dist'), 'human-book.js'));  // the human levels' openings
+  const BOOK = require(path.join(DIST, 'shared', 'human-book.js'));  // the human levels' openings
   const analyse = (m) => JSON.parse(M.cwrap('teko_analyse', 'string', ['string', 'number', 'number'])(m, R.REVIEW.nodes, R.REVIEW.lines));
 
   for (const side of sides) {

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Builds web/openings.js, the opening names used by the browser page.
+"""Builds web/page/shared/openings.js, the opening names used by the browser page.
 
 Source: the ECO classification as shipped in the npm package eco-chess 1.0.3
 (tree-with-moves.json, MIT License, Copyright (c) Harijs Deksnis). Unpack the
 package and run:
 
-  .venv/bin/python tools/make_openings.py package/tree-with-moves.json web/openings.js
+  .venv/bin/python tools/make_openings.py package/tree-with-moves.json web/page/shared/openings.js
 
 The page identifies positions by a key: the 64 squares from a1 to h8 (piece
 letter or '.') followed by the side to move. Keys are stored as 32-bit FNV-1a

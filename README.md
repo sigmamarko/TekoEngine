@@ -216,8 +216,8 @@ python3 -m http.server -d web/dist 8000
 Then open http://localhost:8000.
 
 To test it:
-* `node web/test_node.js` tests the engine build;
-* `web/test_ui.js` plays through the page in a headless browser. It needs
+* `node tests/web/test_node.js` tests the engine build;
+* `tests/web/test_ui.js` plays through the page in a headless browser. It needs
   Playwright; its header says how to run it.
 
 * `web/build.sh` compiles the engine with `TEKO_SINGLE_THREAD`, which runs
@@ -225,7 +225,8 @@ To test it:
 * `web/teko_web.cpp` gives the page a small JSON API: legal moves in
   algebraic notation, game status, searches, and the neutral analysis used
   by the game review.
-* `web/engine-worker.js` runs the engine in a Web Worker, so the board stays
+* `web/page/` is the page: markup, styles, and `js/` with one file per topic.
+* `web/page/engine/engine-worker.js` runs the engine in a Web Worker, so the board stays
   responsive while it thinks.
 
 ## What makes it defensive
@@ -452,7 +453,8 @@ tests/unit/                 C++ tests: perft, state consistency, evaluation, KPK
 tests/python/               python-chess tests: move generator fuzz, UCI, book, tablebases
 tests/data/                 only-move defence suite (200) and worse endgames (150)
 tools/                      match runner, test battery, data generation, tuner, reports
-web/                        browser version: build script, JSON API, worker, board page
+tests/web/                  tests of the browser version
+web/                        browser version: build script, JSON API, and the page (web/page/)
 third_party/fathom/         Syzygy probing library (MIT licence)
 docs/                       DEFENSE.md (design), RESULTS.md (results), TESTING.md (how to test)
 .github/workflows/ci.yml    CI: build, tests, sanitizer build
@@ -605,9 +607,9 @@ Rebuild afterwards.
 * **Opening names:** the ECO classification from the npm package
   [eco-chess](https://www.npmjs.com/package/eco-chess) 1.0.3 (MIT licence,
   Copyright (c) Harijs Deksnis). `tools/make_openings.py` converts it into
-  `web/openings.js`.
+  `web/page/shared/openings.js`.
 * **Win-probability and accuracy formulas:** the models lichess publishes for
-  its analysis, reimplemented in `web/review-core.js`.
+  its analysis, reimplemented in `web/page/shared/review-core.js`.
 * **Research:**
   * Chess Programming Wiki on [contempt](https://www.chessprogramming.org/Contempt_Factor),
     [draws](https://www.chessprogramming.org/Draw),

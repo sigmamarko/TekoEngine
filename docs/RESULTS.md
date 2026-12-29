@@ -391,7 +391,7 @@ After a game, the browser page's review gives each side an accuracy, and a
   and the book off.
 * **Review:** every game was reviewed exactly as the page does it. The
   neutral engine gave every position 250,000 nodes and two lines, and the
-  accuracies used `web/review-core.js`.
+  accuracies used `web/page/shared/review-core.js`.
 * **Samples:** both sides of each game count, so each strength has 24
   accuracy samples. There were 168 games, about 144 plies each.
 
@@ -497,7 +497,7 @@ openings come from a human book (below).
   tactics, and misses longer ones.
 * **Level 100** is close to a node-limited search.
 
-**Openings** (`web/human-book.js`, used by the page and by the measuring
+**Openings** (`web/page/shared/human-book.js`, used by the page and by the measuring
 tools alike):
 
 * **The book:** a hand-made tree of common club openings, with a relative
@@ -583,7 +583,7 @@ Three rules came from looking at the first version's games:
 
 **The chess.com-feel mapping.** A chess.com-feel number C plays at the
 Real-feel Elo C − gap(C), and the page interpolates the level from the
-table above (`HUMAN_LEVELS` in `web/index.html`).
+table above (`HUMAN_LEVELS` in `web/page/js/config.js`).
 
 * **The gap** is 250 up to C = 1200, then narrows in a straight line to 100
   at C = 2400. It comes from two reports from the same player, rated 800 to

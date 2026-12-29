@@ -48,4 +48,4 @@ jobs:
       - name: Build the browser version (WebAssembly)
         run: web/build.sh
       - name: Test it under Node
-        run: node web/test_node.js
+        run: node tests/web/test_node.js

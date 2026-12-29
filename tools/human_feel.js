@@ -1,5 +1,5 @@
 // Measures the strength of the human-like move choice (teko_think's `human`
-// level, 0-100), with its opening book (web/human-book.js) as on the page, on
+// level, 0-100), with its opening book (web/page/shared/human-book.js) as on the page, on
 // the page's Real-feel scale: each level plays TekoEngine at
 // a measured UCI_Elo (docs/RESULTS.md, section 7), or, below that scale's
 // floor, the next stronger human level already measured. Two engine
@@ -15,14 +15,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const WEB = path.join(__dirname, '..', 'web');
-const BOOK = require(path.join(process.env.TEKO_DIST || path.join(WEB, 'dist'), 'human-book.js'));
+const DIST = process.env.TEKO_DIST || path.join(__dirname, '..', 'web', 'dist');  // TEKO_DIST: measure another build
+const BOOK = require(path.join(DIST, 'shared', 'human-book.js'));
 const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const REAL_MIN = 400, REAL_MAX = 3000;
 
 async function engine() {
-  const dist = process.env.TEKO_DIST || path.join(WEB, 'dist');
-  const M = await require(path.join(dist, 'teko.js'))({ wasmBinary: fs.readFileSync(path.join(dist, 'teko.wasm')) });
+  const M = await require(path.join(DIST, 'engine', 'teko.js'))({ wasmBinary: fs.readFileSync(path.join(DIST, 'engine', 'teko.wasm')) });
   M.cwrap('teko_init', 'string', [])();
   return {
     newGame: M.cwrap('teko_new_game', null, []),

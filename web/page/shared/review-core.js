@@ -1,6 +1,6 @@
 // TekoEngine game review: move ratings, accuracy, game phases, an estimated
 // game rating and plain-language explanations. Pure functions, shared by the
-// page (index.html) and Node scripts (tools/game_rating.js).
+// page and the Node tools (tools/game_rating.js).
 //
 // Input: the game's moves in UCI and `plies`, one analysis per position
 // (plies[k] is the position after k moves), with scores from White's side:

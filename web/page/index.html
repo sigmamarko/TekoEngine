@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play TekoEngine</title>
+<meta name="claude:search" content="Play chess in the browser against TekoEngine, a defensive chess engine compiled to WebAssembly. Drag or click pieces on a green board in a walnut frame, queue premoves, mark squares and draw arrows, choose your colour and one of five strengths, ask for a hint, take moves back, step through the game, resign or copy it as PGN, with move sounds, captured pieces and an evaluation bar. A chess computer, chess bot or play-chess page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script defer src="shared/openings.js"></script>
+<script defer src="shared/review-core.js"></script>
+<script defer src="shared/human-book.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2d9c2"/></linearGradient>
+  <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d4844"/><stop offset="1" stop-color="#1b1917"/></linearGradient>
+  <linearGradient id="ww" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf3e1"/><stop offset="1" stop-color="#e0b97f"/></linearGradient>
+  <linearGradient id="wb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5532"/><stop offset="1" stop-color="#3a1f10"/></linearGradient>
+  <linearGradient id="iw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e6f1f9"/><stop offset="1" stop-color="#bcd5e8"/></linearGradient>
+  <linearGradient id="ib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b8297"/><stop offset=".5" stop-color="#34475a"/><stop offset="1" stop-color="#16202b"/></linearGradient>
+  <symbol id="mark" viewBox="0 0 48 48"><path d="M24 3.5 41.5 9.5V22c0 11-7.6 18.6-17.5 22.5C14.1 40.6 6.5 33 6.5 22V9.5Z" fill="#ff8a5c"/><path d="M24 3.5 41.5 9.5V22c0 11-7.6 18.6-17.5 22.5Z" fill="#000" opacity=".1"/><path d="M15 14h4v3h3v-3h4v3h3v-3h4v6l-3 3v7l3 3v3H15v-3l3-3v-7l-3-3z" fill="#2a120a"/></symbol>
+  <path id="base" class="f" d="M26 81 h48 q8 0 8 8 v4 H18 v-4 q0 -8 8 -8 z"/>
+  <symbol id="p-P" viewBox="0 0 100 100"><path class="f" d="M41 50 h18 q2 18 13 31 H28 q11 -13 13 -31 z"/><path class="f" d="M35 44 h30 l-3 7 H38 z"/><circle class="f" cx="50" cy="29" r="13"/><use href="#base"/></symbol>
+  <symbol id="p-R" viewBox="0 0 100 100"><path class="f" d="M34 44 h32 l5 37 H29 z"/><path class="f" d="M27 17 h10 v9 h8 v-9 h10 v9 h8 v-9 h10 v20 l-6 8 H33 l-6 -8 z"/><path class="dl" d="M32 37 h36"/><use href="#base"/></symbol>
+  <symbol id="p-B" viewBox="0 0 100 100"><path class="f" d="M41 58 h18 q2 12 12 23 H29 q10 -11 12 -23 z"/><path class="f" d="M35 51 h30 v8 H35 z"/><path class="f" d="M50 17 c-13 12 -18 23 -16 31 q1 3 3 3 h26 q2 0 3 -3 c2 -8 -3 -19 -16 -31 z"/><circle class="f" cx="50" cy="13" r="5.5"/><path class="dl" d="M46 28 l10 11"/><use href="#base"/></symbol>
+  <symbol id="p-N" viewBox="0 0 100 100"><path class="f" d="M31 81 C32 71 37 63 45 57 C40 59 34 62 29 61 C24 60 21 56 22 51 C23 47 27 45 31 42 C37 37 41 31 43 25 L44 14 L51 21 L57 12 L61 22 C74 28 81 45 78 61 C77 70 74 76 72 81 Z"/><circle class="dd" cx="45" cy="33" r="3.2"/><circle class="dd" cx="28" cy="52" r="1.9"/><path class="dl" d="M63 27 C71 38 73 53 69 70"/><use href="#base"/></symbol>
+  <symbol id="p-Q" viewBox="0 0 100 100"><path class="f" d="M30 70 h40 q1 6 8 11 H22 q7 -5 8 -11 z"/><path class="f" d="M29 61 h42 l-2 9 H31 z"/><path class="f" d="M29 61 L21 29 L34 45 L38 22 L46 43 L50 17 L54 43 L62 22 L66 45 L79 29 L71 61 Z"/><circle class="f" cx="21" cy="27" r="5"/><circle class="f" cx="38" cy="20" r="5"/><circle class="f" cx="50" cy="14" r="5"/><circle class="f" cx="62" cy="20" r="5"/><circle class="f" cx="79" cy="27" r="5"/><use href="#base"/></symbol>
+  <symbol id="p-K" viewBox="0 0 100 100"><path class="f" d="M31 70 h38 q1 6 8 11 H23 q7 -5 8 -11 z"/><path class="f" d="M30 61 h40 l-2 9 H32 z"/><path class="f" d="M30 61 C22 48 26 33 39 31 C45 30 48 33 50 37 C52 33 55 30 61 31 C74 33 78 48 70 61 Z"/><path class="f" d="M46 5 h8 v7 h7 v8 h-7 v10 h-8 v-10 h-7 v-8 h7 z"/><path class="dl" d="M50 40 V58"/><use href="#base"/></symbol>
+ </defs>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+    <div><h1>TekoEngine</h1><p>A defensive chess engine, playing in your browser</p></div>
+  </div>
+  <button class="iconbtn" id="historyBtn" aria-label="Your games" title="Your games"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+  <button class="iconbtn" id="sound" aria-pressed="true" aria-label="Move sounds" title="Move sounds"><svg class="ico" viewBox="0 0 24 24" id="soundIco"></svg></button>
+</header>
+
+<main>
+  <section class="play" id="playCol" aria-label="Game">
+    <div class="player" id="pTop"></div>
+    <div class="frame" id="frame">
+      <div class="evalbar" id="evalbar" role="img" aria-label="Evaluation bar"><div id="evalfill"></div><span class="evalnum" id="evalnum" aria-hidden="true"></span></div>
+      <div class="boardwrap">
+        <div class="board" id="board" aria-label="Chess board"></div>
+        <svg class="arrows" id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+        <div class="badges" id="badges" aria-hidden="true"></div>
+        <div class="promo" id="promo" hidden></div>
+        <div class="over" id="result" hidden>
+          <div class="card">
+            <div class="resicon" id="resIcon"></div>
+            <h2 id="resultTitle">Game over</h2>
+            <p id="resultText"></p>
+            <div class="acts"><button class="primary" id="resReview">Review game</button><button id="again">Play again</button><button id="view">See the board</button><button id="resCopy">Copy PGN</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="player" id="pBottom"></div>
+    <div class="tools">
+      <button id="undo"><svg class="ico" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Take back</span></button>
+      <button id="hint"><svg class="ico" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg><span>Hint</span></button>
+      <button id="flip"><svg class="ico" viewBox="0 0 24 24"><path d="M7 20V4"/><path d="m3 8 4-4 4 4"/><path d="M17 4v16"/><path d="m21 16-4 4-4-4"/></svg><span>Flip</span></button>
+      <button id="resign"><svg class="ico" viewBox="0 0 24 24"><path d="M5 22V4"/><path d="M5 4h12l-2.5 4.5L17 13H5"/></svg><span id="resignLabel">Resign</span></button>
+    </div>
+  </section>
+
+  <aside>
+    <section class="card" aria-live="polite">
+      <p class="status" id="status">Loading TekoEngine…</p>
+      <p class="info" id="info"></p>
+      <p class="pv" id="pv"></p>
+      <div class="coach" id="coach" hidden>
+        <div class="coach-ava" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#mark"/></svg></div>
+        <div class="bubble"><div class="bubin" id="bubble"></div></div>
+      </div>
+      <div class="acts altacts" id="altActs" hidden></div>
+      <div class="elines" id="elines" hidden></div>
+      <button class="small" id="live" hidden>Back to the game</button>
+    </section>
+
+    <section class="card" id="movesCard">
+      <div class="cardhead">
+        <h2>Moves</h2>
+        <button class="small" id="copyPgn"><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy PGN</button>
+      </div>
+      <div class="moves" id="moves"></div>
+      <div class="nav">
+        <button id="navFirst" aria-label="Start position" title="Start position (Home)"><svg class="ico" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="m18 6-7 6 7 6"/></svg></button>
+        <button id="navPrev" aria-label="Previous move" title="Previous move (←)"><svg class="ico" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button id="navNext" aria-label="Next move" title="Next move (→)"><svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button id="navLast" aria-label="Current position" title="Current position (End)"><svg class="ico" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="m6 6 7 6-7 6"/></svg></button>
+      </div>
+    </section>
+
+    <section class="card" id="gr" hidden>
+      <div class="cardhead">
+        <h2>Game review</h2>
+        <button class="small" id="grStop" hidden>Stop</button>
+      </div>
+      <div id="grBody"></div>
+    </section>
+
+    <section class="card" id="setCard">
+      <h2 class="foldhead"><button class="fold" id="setFold" aria-expanded="true" aria-controls="setBody"><span>Settings</span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+      <div id="setBody">
+      <span class="label" id="colorLabel">You play</span>
+      <div class="seg" role="group" aria-labelledby="colorLabel">
+        <button id="asWhite" aria-pressed="true"><svg class="pc w" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>White</button>
+        <button id="asBlack" aria-pressed="false"><svg class="pc b" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-K"/></svg>Black</button>
+      </div>
+      <div class="lvlhead"><span class="label" id="levelLabel">Strength</span><output id="eloOut" for="elo"></output></div>
+      <div class="seg scaleseg" role="group" aria-label="Rating scale"><button id="scaleCf" aria-pressed="true">Chess.com feel</button><button id="scaleReal" aria-pressed="false">Real feel</button></div>
+      <input type="range" class="elo" id="elo" aria-labelledby="levelLabel">
+      <div class="levels" id="levels" role="radiogroup" aria-labelledby="levelLabel"></div>
+      <p class="lvldesc" id="lvlDesc"></p>
+      <label class="toggle">
+        <input type="checkbox" id="defensive" checked>
+        <span><b>Defensive mode</b><small>Values a draw at +0.40, steers toward drawish positions when it stands worse and guards its king extra carefully. Off: the neutral engine.</small></span>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="liveRate">
+        <span><b>Rate moves as you play</b><small>Every move, yours and TekoEngine's, gets its rating symbol on the board and in the move list, and a coach notes what your move was and why.</small></span>
+      </label>
+      <span class="label" id="boardLabel">Board</span>
+      <div class="swatches" id="boards" role="radiogroup" aria-labelledby="boardLabel"></div>
+      <span class="label" id="piecesLabel">Pieces</span>
+      <div class="pstyles" id="pieceStyles" role="radiogroup" aria-labelledby="piecesLabel"></div>
+      <span class="label" id="pageLabel">Page</span>
+      <div class="seg three" id="pageThemes" role="group" aria-labelledby="pageLabel"><button data-page="auto" aria-pressed="true">Auto</button><button data-page="light" aria-pressed="false">Light</button><button data-page="dark" aria-pressed="false">Dark</button></div>
+      <button class="primary wide" id="newGame">New game</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<section class="about">
+  <h2>How TekoEngine plays</h2>
+  <div class="facts">
+    <div class="fact"><b>+0.40</b><span>is what a draw is worth to TekoEngine in defensive mode, so when it stands worse it steers toward drawish positions.</span></div>
+    <div class="fact"><b>5.7 fewer</b><span>losses per hundred games when defending worse positions against a stronger engine, pooled over four tests.</span></div>
+    <div class="fact"><b>3,050–3,150</b><span>its strength on Stockfish 16's limited-strength scale at 10 s + 0.1 s a game, on one thread as on this page.</span></div>
+  </div>
+</section>
+
+<footer>TekoEngine runs on your device as WebAssembly, on one thread with a 32 MB hash table and its built-in opening book. Pieces drawn for this page. Your game and settings stay in this browser.</footer>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="modal" id="historyBox" hidden>
+  <div class="card histcard" role="dialog" aria-modal="true" aria-labelledby="histTitle">
+    <div class="cardhead"><h2 id="histTitle">Your games</h2><button class="small" id="historyClose">Close</button></div>
+    <p class="grnote" id="histStats"></p>
+    <div class="histlist" id="histList"></div>
+    <div class="acts histacts"><button class="small" id="histClear">Clear all</button></div>
+  </div>
+</div>
+<div class="modal" id="pgnBox" hidden>
+  <div class="card">
+    <h2>The game in PGN</h2>
+    <p>Copying was blocked here. Select the text below and copy it yourself.</p>
+    <textarea id="pgnText" readonly aria-label="Game in PGN"></textarea>
+    <div class="acts"><button class="primary" id="pgnClose">Done</button></div>
+  </div>
+</div>
+</body>
+</html>
