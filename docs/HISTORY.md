@@ -88,7 +88,7 @@ methods. The design itself is in [DEFENSE.md](DEFENSE.md).
   [king safety](https://www.chessprogramming.org/King_Safety)
 * Lc0's contempt:
   [Matthew Sadler's article](https://lczero.org/blog/2024/03/gm-matthew-sadler-on-wdl-contempt),
-  [how it works](https://draft.lczero.org/blog/2023/07/the-lc0-v0.30.0-wdl-rescale/contempt-implementation)
+  [how it works](https://lczero.org/blog/2023/07/the-lc0-v0.30.0-wdl-rescale/contempt-implementation/)
 * [Mate-threat extensions](https://talkchess.com/viewtopic.php?p=227568) and
   [Optimizing Selective Search in Chess](https://arxiv.org/pdf/1009.0550)
 * Guid and Bratko, [Detecting Fortresses in Chess](https://ev.fe.uni-lj.si/1-2-2012/Guid.pdf)
