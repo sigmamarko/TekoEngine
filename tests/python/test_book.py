@@ -4,6 +4,7 @@
 every line ends in a position that is acceptable for the book side."""
 import os
 import pathlib
+from concurrent.futures import ThreadPoolExecutor
 
 import chess
 import chess.engine
@@ -52,16 +53,23 @@ def test_engine_plays_book_moves(teko_path):
 
 @pytest.mark.skipif(not os.path.exists(STOCKFISH), reason="Stockfish not installed")
 def test_book_exits_are_not_worse_than_half_a_pawn():
-    worst = []
-    with chess.engine.SimpleEngine.popen_uci(STOCKFISH) as sf:
-        sf.configure({"Threads": 1, "Hash": 64})
-        for sides, _, moves in book_lines():
-            board = chess.Board()
-            for uci in moves:
-                board.push_uci(uci)
-            info = sf.analyse(board, chess.engine.Limit(depth=16))
-            side = chess.WHITE if sides == "W" else chess.BLACK
-            cp = info["score"].pov(side).score(mate_score=10000)
-            if cp < -50:
-                worst.append((cp, " ".join(moves)))
+    lines = list(book_lines())
+
+    def check(part):  # one Stockfish for a third of the lines, each analysed from an empty hash table
+        worst = []
+        with chess.engine.SimpleEngine.popen_uci(STOCKFISH) as sf:
+            sf.configure({"Threads": 1, "Hash": 64})
+            for sides, _, moves in part:
+                board = chess.Board()
+                for uci in moves:
+                    board.push_uci(uci)
+                info = sf.analyse(board, chess.engine.Limit(depth=16), game=object())
+                side = chess.WHITE if sides == "W" else chess.BLACK
+                cp = info["score"].pov(side).score(mate_score=10000)
+                if cp < -50:
+                    worst.append((cp, " ".join(moves)))
+        return worst
+
+    with ThreadPoolExecutor(3) as pool:
+        worst = sum(pool.map(check, (lines[i::3] for i in range(3))), [])
     assert not worst, f"book lines that leave the book side worse than -0.50: {worst}"
