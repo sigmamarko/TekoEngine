@@ -8,7 +8,7 @@ import re
 import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-OTHERS = {".git", ".venv", "assets", "data", "dist", "node_modules", "runs", "third_party", "__pycache__", ".pytest_cache"}
+OTHERS = {".git", ".venv", "assets", "data", "dist", "node_modules", "runs", "site", "third_party", "__pycache__", ".pytest_cache"}
 SOURCES = {".cpp", ".css", ".h", ".html", ".in", ".inc", ".js", ".py", ".sh", ".svg", ".yml"}
 
 
@@ -34,6 +34,11 @@ def test_every_source_file_names_its_licence():
     assert not missing
 
 
+def test_the_version_is_the_same_everywhere():
+    cmake = re.search(r"project\(TekoEngine VERSION ([\d.]+)", (REPO / "CMakeLists.txt").read_text()).group(1)
+    assert f'return "{cmake}";' in (REPO / "src" / "misc.cpp").read_text()
+
+
 def anchors(path):
     """The names GitHub gives to a document's headings."""
     text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.S)
@@ -45,12 +50,10 @@ def test_links_lead_somewhere(doc):
     text = re.sub(r"```.*?```", "", doc.read_text(encoding="utf-8"), flags=re.S)
     here = "https://github.com/sigmamarko/TekoEngine/blob/main/"
     for link in re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'(?:src|href)="([^"]+)"', text):
-        if link.startswith(here):
-            path, anchor = REPO / link[len(here):], ""
-        elif re.match(r"[a-z]+:", link):
+        folder = REPO if link.startswith(here) else doc.parent
+        name, _, anchor = link.removeprefix(here).partition("#")
+        if re.match(r"[a-z]+:", name):
             continue  # another site
-        else:
-            name, _, anchor = link.partition("#")
-            path = doc.parent / name if name else doc
+        path = folder / name if name else doc
         assert path.exists(), f"{link}: no such file"
         assert not anchor or anchor in anchors(path), f"{link}: no such heading"

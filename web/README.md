@@ -4,6 +4,11 @@
 in `web/dist/` is a set of plain files for any web server. What the page can do is in
 [docs/PLAYING.md](../docs/PLAYING.md).
 
+When a change on `main` passes every check, GitHub puts the page at
+<https://sigmamarko.github.io/TekoEngine/>. For that, `site.py` moves everything the page
+loads into a folder named after its content, so that a browser never mixes an old and a
+new version.
+
 ## Build and try it
 
 You need [Emscripten](https://emscripten.org), on Ubuntu 24.04:

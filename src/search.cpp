@@ -28,6 +28,7 @@
 #include <cstring>
 #include <map>
 #include <sstream>
+#include <thread>
 
 #include "book.h"
 #include "defense.h"
@@ -157,7 +158,7 @@ SearchThread::~SearchThread() {}
 #else
 SearchThread::SearchThread(size_t index) : idx(index) {
     clear();
-    stdThread = std::thread(&SearchThread::idle_loop, this);
+    thread = BigStackThread([this] { idle_loop(); });
     wait_for_search_finished();
 }
 
@@ -168,7 +169,7 @@ SearchThread::~SearchThread() {
         searching = true;
     }
     cv.notify_one();
-    stdThread.join();
+    thread.join();
 }
 #endif
 

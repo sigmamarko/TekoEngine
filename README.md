@@ -50,7 +50,7 @@ behind it.
 
 ## How well it works
 
-| | |
+| | Measured |
 |---|---|
 | **Strength** | About 3,050 to 3,150 on Stockfish 16's limited-strength scale, at 10 seconds a game plus 0.1 a move |
 | **Defence** | 5.7 fewer losses per hundred games than its neutral twin when defending a worse position against a stronger opponent (pooled over four tests, 95% interval 1.7 to 9.8) |
@@ -75,7 +75,9 @@ options, and endgame tables.
 
 ## Build it yourself
 
-You need CMake 3.16 or newer and a C++20 compiler (GCC 11 or Clang 14, or newer).
+You need CMake 3.16 or newer and a C++20 compiler (GCC 11 or Clang 14, or newer). On
+Windows, use [MinGW-w64](https://www.mingw-w64.org) and add `-G "MinGW Makefiles"` to
+the first command.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -104,7 +106,7 @@ The engine is `build/teko`, optimised for the computer it was built on. Add
 ```
 src/            the engine (C++20)
 book/           its opening repertoire
-third_party/    Fathom, which reads the endgame tables
+third_party/    Fathom, which reads the endgame tables, and licences
 web/            the browser version: page and build script
 tests/          tests of the engine and the page
 tools/          matches, measurements, tuning, pictures

@@ -1,4 +1,6 @@
-# Checks every change: builds, tests, and the browser version.
+# Checks every change: the engine, the program for each system, and the browser
+# version. When all of it passes on main, the page goes to
+# https://sigmamarko.github.io/TekoEngine/.
 #
 # Copyright (C) 2026 sigmamarko
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -7,50 +9,134 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-test:
+  engine:
+    name: Engine
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Install Python dependencies
+      - name: Install python-chess and pytest
         run: python -m pip install -r requirements.txt
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTEKO_NATIVE=OFF -DTEKO_PYTHON=$(which python)
       - name: Build
-        run: cmake --build build -j
-      - name: Bench signature
-        run: ./build/teko bench | tail -3
-      - name: Tests (unit, perft, python)
+        run: |
+          cmake -S . -B build -DTEKO_NATIVE=OFF -DTEKO_PYTHON="$(which python)"
+          cmake --build build -j4
+      - name: Test
         env:
           TEKO_FUZZ_POSITIONS: "20000"
-        run: ctest --test-dir build --output-on-failure -LE slow
+        run: ctest --test-dir build --output-on-failure -j4
 
   sanitizers:
+    name: Memory and arithmetic errors
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - name: Configure (ASan + UBSan, debug assertions on)
-        run: cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DTEKO_NATIVE=OFF -DTEKO_SANITIZE=ON
-      - name: Build
-        run: cmake --build build-san -j
-      - name: Unit tests under sanitizers
-        run: ./build-san/teko_tests --skip-slow
-      - name: Search smoke test under sanitizers
-        run: ./build-san/teko bench 6 | tail -3
+      - uses: actions/checkout@v6
+      - name: Build with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTEKO_NATIVE=OFF -DTEKO_SANITIZE=ON
+          cmake --build build -j4
+      - name: Unit tests
+        run: ./build/teko_tests --skip-slow
+      - name: A short search
+        run: ./build/teko bench 6 | tail -3
 
-  web:
-    # pinned: the Emscripten package (3.1.6) this build was tested with
-    runs-on: ubuntu-24.04
+  programs:
+    name: Programs
+    uses: ./.github/workflows/programs.yml
+
+  page:
+    name: Browser version
+    runs-on: ubuntu-24.04  # its Emscripten, 3.1.6, is the one the page is tested with
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      site: ${{ steps.site.outputs.site }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+      - name: Fetch Emscripten's packages kept from an earlier run
+        uses: actions/cache@v5
+        with:
+          path: ~/emscripten
+          key: emscripten-3.1.6-ubuntu-24.04
       - name: Install Emscripten
-        run: sudo apt-get update && sudo apt-get install -y emscripten
-      - name: Build the browser version (WebAssembly)
-        run: web/build.sh
-      - name: Test it under Node
+        run: |
+          mkdir -p ~/emscripten/partial
+          apt="apt-get -y --no-install-recommends -o Dir::Cache::Archives=$HOME/emscripten -o Acquire::http::Timeout=20"
+          # The package server sometimes hangs, so stop waiting after a while and ask again
+          for try in 1 2 3 4 5; do
+            sudo timeout 90 $apt update && sudo timeout 240 $apt install --download-only emscripten && break
+          done
+          sudo $apt install emscripten
+          sudo chown -R "$USER" ~/emscripten
+      - name: Build
+        run: |
+          web/build.sh
+          web/site.py
+          sha256sum web/dist/engine/teko.wasm
+      - name: Test the engine and the rules of the review
         run: node tests/web/test_node.js
+      - name: Test the page in Chrome, at an address like the real one
+        run: |
+          npm install --silent --prefix "$RUNNER_TEMP/playwright" playwright@1.63.0
+          mkdir "$RUNNER_TEMP/www" && cp -R web/site "$RUNNER_TEMP/www/TekoEngine"
+          python3 -m http.server 8765 --bind 127.0.0.1 -d "$RUNNER_TEMP/www" > "$RUNNER_TEMP/server.log" 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/playwright/node_modules" TEKO_BROWSER=chrome \
+            TEKO_ORIGIN=http://127.0.0.1:8765/TekoEngine node tests/web/test_ui.js "$RUNNER_TEMP/pictures"
+      - name: Keep the test's pictures if it failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-test-pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: See whether the web address is switched on
+        id: site
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> /dev/null)" = workflow ]; then
+            echo "site=on" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published: in Settings, Pages, set the source to GitHub Actions."
+          fi
+      - name: Hand the page over
+        if: steps.site.outputs.site == 'on'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/site
+
+  publish:
+    name: Publish the page
+    needs: [engine, sanitizers, programs, page]
+    if: needs.page.outputs.site == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -42,6 +42,18 @@ out to lose strength.
 * Every source file starts with what it is for, the copyright line and
   `SPDX-License-Identifier: GPL-3.0-or-later`. Files that build on other work name it.
 
+## A new version
+
+For whoever looks after the repository:
+
+1. Raise the version in `CMakeLists.txt` and `src/misc.cpp`.
+2. Write what is new in `docs/releases/<version>.md`.
+3. On GitHub, open *Actions*, choose *Release* and press *Run workflow*. That builds and
+   checks the program for each system, and puts the downloads under *Releases*.
+
+The page needs none of this. Every change on `main` that passes the checks goes to its
+web address by itself.
+
 ## Licence
 
 By contributing you agree that your work is shared under the project's licence, the

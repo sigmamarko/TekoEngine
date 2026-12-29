@@ -7,7 +7,9 @@
 //   web/build.sh
 //   python3 -m http.server 8765 --bind 127.0.0.1 -d web/dist &
 //   node tests/web/test_ui.js /tmp/teko-shots
-// A third argument runs only the parts whose name contains it.
+// A third argument runs only the parts whose name contains it. TEKO_ORIGIN is the
+// page's address, if it is another one. TEKO_BROWSER=chrome uses the Chrome that is
+// installed instead of Playwright's own browser.
 //
 // Copyright (C) 2026 sigmamarko
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -636,7 +638,7 @@ part('layouts', async ({ open }) => {
 });
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: process.env.TEKO_BROWSER });
   const failed = [];
   async function run({ name, run, view }) {
     const t0 = Date.now(), errors = [], contexts = [];

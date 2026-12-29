@@ -1,0 +1,50 @@
+# Publishes a version: builds and checks the program for each system, then puts the
+# downloads under Releases. Start it by hand (Actions, Release, Run workflow) or by
+# pushing a tag such as v1.0. What the page of the release says is in
+# docs/releases/<version>.md. See "A new version" in CONTRIBUTING.md.
+#
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  programs:
+    name: Programs
+    uses: ./.github/workflows/programs.yml
+
+  publish:
+    name: Publish the downloads
+    needs: programs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files
+          version="$(ls TekoEngine-*-linux-x64.tar.gz | cut -d- -f2)"
+          ls TekoEngine-"$version"-{windows-x64.zip,macos.zip,linux-x64.tar.gz}
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the programs say they are version $version."
+            exit 1
+          fi
+          sha256sum TekoEngine-* | tee SHA256SUMS.txt
+          gh release create "v$version" --target "$GITHUB_SHA" --title "TekoEngine $version" \
+            --notes-file "../docs/releases/$version.md" TekoEngine-* SHA256SUMS.txt

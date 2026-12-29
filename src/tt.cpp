@@ -7,11 +7,16 @@
 
 #include "tt.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <new>
 #include <thread>
 #include <vector>
+
+#ifdef _WIN32
+#include <malloc.h>
+#endif
 
 namespace teko {
 
@@ -31,14 +36,31 @@ inline Value data_eval(uint64_t d) { return int16_t(uint16_t(d >> 32)); }
 inline int data_depth(uint64_t d) { return int(uint8_t(d >> 48)) + DEPTH_NONE; }
 inline uint8_t data_genbound(uint64_t d) { return uint8_t(d >> 56); }
 
+// Memory that starts at a multiple of 64 bytes, so that a bucket fits a cache line
+void* aligned_memory(size_t bytes) {
+#ifdef _WIN32
+    return _aligned_malloc(bytes, 64);
+#else
+    return std::aligned_alloc(64, bytes);
+#endif
+}
+
+void free_aligned(void* p) {
+#ifdef _WIN32
+    _aligned_free(p);
+#else
+    std::free(p);
+#endif
+}
+
 }  // namespace
 
-TranspositionTable::~TranspositionTable() { std::free(table); }
+TranspositionTable::~TranspositionTable() { free_aligned(table); }
 
 void TranspositionTable::resize(size_t megabytes) {
-    std::free(table);
+    free_aligned(table);
     bucketCount = std::max<size_t>(1, megabytes * 1024 * 1024 / sizeof(Bucket));
-    table = static_cast<Bucket*>(std::aligned_alloc(64, bucketCount * sizeof(Bucket)));
+    table = static_cast<Bucket*>(aligned_memory(bucketCount * sizeof(Bucket)));
     if (!table) throw std::bad_alloc();
     clear();
 }

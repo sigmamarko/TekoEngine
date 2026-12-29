@@ -1,6 +1,7 @@
 # Copyright (C) 2026 sigmamarko
 # SPDX-License-Identifier: GPL-3.0-or-later
 """UCI protocol conformance tests driven by python-chess."""
+import os
 import time
 
 import chess
@@ -109,6 +110,19 @@ def test_ponder_and_ponderhit(engine):
         board.push(result.ponder)
         result2 = engine.play(board, chess.engine.Limit(time=0.2), ponder=True)
         assert result2.move in board.legal_moves
+
+
+@pytest.mark.skipif(os.name != "posix", reason="limits the stack the Unix way")
+def test_deep_search_with_a_small_default_stack(teko_path):
+    """macOS gives a thread only 512 KB unless it asks for more. A deep search must work even with less."""
+    import resource
+
+    def small_stack():
+        resource.setrlimit(resource.RLIMIT_STACK, (160 * 1024, resource.getrlimit(resource.RLIMIT_STACK)[1]))
+
+    with chess.engine.SimpleEngine.popen_uci(teko_path, timeout=20, preexec_fn=small_stack) as eng:
+        info = eng.analyse(chess.Board("8/8/1p1k4/pP1p1p1p/P2P1P1P/3K4/8/8 w - - 0 1"), chess.engine.Limit(depth=70))
+        assert info["depth"] >= 70
 
 
 def test_defensive_mode_can_be_switched_off(engine):

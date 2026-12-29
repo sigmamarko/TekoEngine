@@ -47,8 +47,10 @@ the exhaustive KPK bitbase check.
 | `test_repo.py` | Every source file names its licence; every link between the documents leads somewhere |
 | `test_tablebases.py` | Holds drawn KRvKB/KRvKN/KQvKQ endings against Stockfish; longest resistance (maximal DTZ) in lost KQvKR endings |
 
-`build/teko bench` searches a fixed set of positions. It must report **938465** nodes
-on every computer. A change that is not meant to alter the play keeps that number.
+The test `bench` runs `teko bench`, which searches a fixed set of positions. It must
+report **938465** nodes on every computer. A change that is not meant to alter the play
+keeps that number. A change that is meant to brings a new one, which goes into
+`CMakeLists.txt`, `.github/workflows/programs.yml` and this page.
 
 A build with `-DTEKO_SANITIZE=ON` runs the unit tests under AddressSanitizer and
 UndefinedBehaviorSanitizer.

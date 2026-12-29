@@ -12,13 +12,13 @@
 #include <functional>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "eval.h"
 #include "misc.h"
 #include "movepick.h"
 #include "position.h"
+#include "thread.h"
 #include "timeman.h"
 #include "tt.h"
 
@@ -136,7 +136,7 @@ class SearchThread {
     std::condition_variable cv;
     bool exit = false;
     bool searching = true;
-    std::thread stdThread;
+    BigStackThread thread;
 };
 
 // Information about a finished search, for callers that need the result

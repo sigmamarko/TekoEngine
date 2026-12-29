@@ -109,6 +109,19 @@ them:
   (Apache licence 2.0 with LLVM exceptions)
 * dlmalloc by Doug Lea (public domain)
 
+## In the downloadable programs
+
+The programs for Linux and Windows contain parts of the tools that make them. The
+one for macOS uses the system's own libraries.
+
+* The C++ library and support code of [GCC](https://gcc.gnu.org): Copyright (C) Free
+  Software Foundation, Inc. (GPL, version 3 or later, with the GCC Runtime Library
+  Exception)
+* Linux: the [GNU C Library](https://sourceware.org/glibc/): Copyright (C) Free
+  Software Foundation, Inc. (LGPL, version 2.1 or later; used here under the GPL)
+* Windows: the [mingw-w64](https://www.mingw-w64.org) runtime, under the licences in
+  `third_party/mingw-w64/COPYING.txt` (in the download: `WINDOWS_RUNTIME.txt`)
+
 ## The MIT licence
 
 This is the licence of the parts marked MIT above, together with their

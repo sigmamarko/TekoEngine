@@ -1,0 +1,71 @@
+# Builds the program for each system, checks that it plays exactly as it should,
+# and packs it for download. ci.yml and release.yml use this.
+#
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Programs
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PLAYS_RIGHT: "Nodes searched  : 938465"  # the same everywhere, see docs/TESTING.md
+
+jobs:
+  program:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-latest
+            download: -DCMAKE_EXE_LINKER_FLAGS=-static  # runs on every distribution
+          - system: Windows
+            runner: windows-latest
+            generator: -G "MinGW Makefiles"
+          - system: macOS
+            runner: macos-latest
+            # one program for Macs with an Apple chip and with an Intel chip
+            download: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build
+        run: |
+          cmake -S . -B build ${{ matrix.generator }} -DTEKO_NATIVE=OFF ${{ matrix.download }}
+          cmake --build build -j4
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -R '^(unit|unit_slow|bench)$'
+      - name: Test the half for Intel chips
+        if: matrix.system == 'macOS'
+        run: |
+          lipo -info build/teko
+          arch -x86_64 build/teko bench > bench.txt && tail -3 bench.txt
+          grep -q "$PLAYS_RIGHT" bench.txt
+      - name: Pack it, unpack it, and play
+        run: |
+          cmake --build build --target package
+          mkdir unpacked && cd unpacked
+          cmake -E tar xvf ../build/TekoEngine-*-*.*
+          ./TekoEngine-*/teko bench > bench.txt && tail -3 bench.txt
+          grep -q "$PLAYS_RIGHT" bench.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: program-${{ matrix.system }}
+          path: build/TekoEngine-*-*.*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build it the way the README says
+        run: |
+          cmake -S . -B native ${{ matrix.generator }}
+          cmake --build native -j4 --target teko
+          ctest --test-dir native --output-on-failure -R '^bench$'

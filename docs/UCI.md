@@ -1,8 +1,7 @@
 # Using TekoEngine in a chess program
 
-TekoEngine speaks UCI, the language most chess programs use to talk to engines. It
-works in Cute Chess, Arena, BanksiaGUI, Nibbler and many others, and with
-lichess-bot.
+TekoEngine speaks UCI, the language that Cute Chess, Arena, BanksiaGUI, Nibbler and
+most other chess programs use to talk to engines.
 
 * [Setting it up](#setting-it-up)
 * [Options](#options)

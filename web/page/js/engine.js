@@ -17,7 +17,7 @@ export const call = (cmd, args = {}) => new Promise((resolve, reject) => {
 
 // Loads the engine; then either ready() or failed(why) is called.
 export function startEngine({ ready, failed }) {
-  worker = new Worker('engine/engine-worker.js');
+  worker = new Worker(new URL('../engine/engine-worker.js', import.meta.url));
   worker.onmessage = (e) => {
     const d = e.data;
     if (d.type === 'ready') { ready(); return; }

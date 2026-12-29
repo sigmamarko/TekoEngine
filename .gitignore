@@ -9,8 +9,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Browser build output (web/build.sh)
+# Browser build output (web/build.sh, web/site.py)
 /web/dist/
+/web/site/
 
 # Downloaded third-party assets (books, tablebases) and large generated data
 /assets/

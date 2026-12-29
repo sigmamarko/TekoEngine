@@ -29,6 +29,12 @@ which `fetch_assets.sh` downloads into `assets/`.
 | `make_fonts.py` | Makes `web/page/fonts.css`, the page's fonts |
 | `make_images.js` | Makes the icon, the preview for shared links and the README's pictures |
 
+**The downloads**
+
+| File | What it is |
+|---|---|
+| `package-readme.txt` | The note inside each download |
+
 **Tuning the evaluation**
 
 | Script | What it does |

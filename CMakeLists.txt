@@ -6,6 +6,10 @@
 cmake_minimum_required(VERSION 3.16)
 project(TekoEngine VERSION 1.0 LANGUAGES C CXX)
 
+if(MSVC)
+  message(FATAL_ERROR "TekoEngine needs GCC or Clang. On Windows, use MinGW-w64: see README.md, \"Build it yourself\".")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -24,14 +28,25 @@ set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
 set(CMAKE_CXX_FLAGS_DEBUG "-O1 -g")
 set(CMAKE_C_FLAGS_DEBUG "-O1 -g")
 
+include(CheckCXXCompilerFlag)
 if(TEKO_NATIVE)
-  add_compile_options(-march=native)
+  check_cxx_compiler_flag(-march=native TEKO_HAS_MARCH_NATIVE)  # not every compiler for ARM has it
+  if(TEKO_HAS_MARCH_NATIVE)
+    add_compile_options(-march=native)
+  endif()
+elseif(APPLE)
+  add_compile_options("SHELL:-Xarch_x86_64 -mpopcnt")  # only the Intel half of a universal program
 else()
-  include(CheckCXXCompilerFlag)
   check_cxx_compiler_flag(-mpopcnt TEKO_HAS_POPCNT)
   if(TEKO_HAS_POPCNT)
     add_compile_options(-mpopcnt)
   endif()
+endif()
+
+if(MINGW)
+  # A program that needs none of the compiler's DLLs, with room for the deepest
+  # search (see src/thread.h)
+  add_link_options(-static -Wl,--stack,8388608)
 endif()
 
 if(TEKO_SANITIZE)
@@ -97,6 +112,9 @@ target_compile_options(teko_tests PRIVATE -Wno-deprecated-enum-enum-conversion)
 target_compile_definitions(teko_tests PRIVATE TEKO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 add_test(NAME unit COMMAND teko_tests --skip-slow)
+# A fixed search: the number of positions shows whether the play has changed.
+add_test(NAME bench COMMAND teko bench)
+set_tests_properties(bench PROPERTIES PASS_REGULAR_EXPRESSION "Nodes searched  : 938465[\r\n]")
 add_test(NAME unit_slow COMMAND teko_tests --only-slow)
 set_tests_properties(unit_slow PROPERTIES LABELS slow)
 
@@ -119,3 +137,33 @@ if(TEKO_PYTHON)
   set_tests_properties(python_book PROPERTIES PROCESSORS 3)
   set_tests_properties(python_uci PROPERTIES RUN_SERIAL TRUE)  # it measures time
 endif()
+
+# ---------------------------------------------------------------------------
+# Downloads: `cmake --build build --target package` packs the program with its
+# licence and a short note (see .github/workflows/programs.yml)
+# ---------------------------------------------------------------------------
+if(WIN32)
+  set(TEKO_SYSTEM windows-x64)
+elseif(APPLE)
+  set(TEKO_SYSTEM macos)
+else()
+  set(TEKO_SYSTEM linux-x64)
+endif()
+set(TEKO_FILE teko${CMAKE_EXECUTABLE_SUFFIX})
+configure_file(tools/package-readme.txt ${TEKO_GENERATED_DIR}/README.txt @ONLY)
+install(TARGETS teko DESTINATION .)
+install(FILES ${TEKO_GENERATED_DIR}/README.txt DESTINATION .)
+install(FILES LICENSE DESTINATION . RENAME LICENSE.txt)
+install(FILES THIRD_PARTY.md DESTINATION . RENAME THIRD_PARTY.txt)
+if(WIN32)
+  install(FILES third_party/mingw-w64/COPYING.txt DESTINATION . RENAME WINDOWS_RUNTIME.txt)
+  set(CPACK_GENERATOR ZIP)
+elseif(APPLE)
+  set(CPACK_GENERATOR ZIP)
+else()
+  set(CPACK_GENERATOR TGZ)
+endif()
+set(CPACK_PACKAGE_FILE_NAME TekoEngine-${PROJECT_VERSION}-${TEKO_SYSTEM})
+set(CPACK_STRIP_FILES ON)
+set(CPACK_VERBATIM_VARIABLES ON)
+include(CPack)
