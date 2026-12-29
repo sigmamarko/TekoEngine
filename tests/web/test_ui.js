@@ -44,6 +44,26 @@ async function start(page, saved) {
   await page.evaluate((s) => localStorage.setItem('teko-play-v1', JSON.stringify({ color: 'w', reviewDepth: 'quick', ...s })), saved);
   await page.reload();
 }
+// Lets a part hold the engine back, to act at leisure while the engine is busy.
+// Call it before start(). While held, the engine hears nothing (or everything but
+// the kind of question named); window.asked lists what the page has asked.
+async function holdable(page) {
+  await page.addInitScript(() => {
+    const W = window.Worker;
+    window.asked = [];
+    window.Worker = class extends W {
+      postMessage(m) {
+        window.asked.push(m.cmd);
+        if (window.held && (!window.holds || window.holds === m.cmd)) window.held.push(() => super.postMessage(m));
+        else super.postMessage(m);
+      }
+    };
+  });
+  return {
+    hold: (cmd = '') => page.evaluate((c) => { window.held = []; window.holds = c; }, cmd),
+    release: () => page.evaluate(() => { const all = window.held; window.held = null; all.forEach((send) => send()); }),
+  };
+}
 
 // The parts, the longest first
 const parts = [];
@@ -175,6 +195,7 @@ part('nothing jumps', async ({ page, open }) => {
     for (const [game, stored] of Object.entries(games)) {
       const p = await open(view), name = `${game} game, ${screen}`;
       await p.route(/\/(js|shared)\//, late(40));
+      await p.route(/js\/main\.js/, late(700));  // after the fonts, so the page is always seen before its program runs too
       await p.route(/fonts\.css/, late(400));
       await p.route(/\.wasm/, late(500));
       await p.addInitScript((s) => {
@@ -388,11 +409,63 @@ part('retrying mistakes', async ({ page }) => {
   assert.ok(await page.$eval('#rematch', (e) => e.hidden) && !(await page.$eval('#resign', (e) => e.hidden)));
 });
 
+part('while the engine is busy', async ({ page }) => {
+  // The engine answers one question at a time, so it can be in the middle of an
+  // analysis when you do something; what you do must show all the same
+  const engine = await holdable(page);
+  const shows = () => page.evaluate(() => ({ moves: document.querySelectorAll('#moves .mv').length, status: document.getElementById('status').textContent,
+                                             movable: document.querySelectorAll('.sq.mine').length }));
+  await start(page, { moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], cf: 800 });
+  await waitYourMove(page);
+  await engine.hold();
+  await sq(page, 'f1').click();
+  await sq(page, 'c4').click();
+  assert.ok((await label(page, 'c4')).includes('white bishop') && await label(page, 'f1') === 'f1', 'your move shows at once');
+  await page.click('#undo');
+  assert.ok((await label(page, 'f1')).includes('white bishop'), 'taking it back too');
+  assert.deepStrictEqual(await shows(), { moves: 4, status: 'Your move', movable: 16 });
+  await page.click('#newGame');
+  assert.deepStrictEqual(await shows(), { moves: 0, status: 'Your move', movable: 16 }, 'and a new game');
+  await engine.release();
+  await sq(page, 'e2').click();
+  await sq(page, 'e4').click();
+  await waitMoves(page, 2);
+  await waitYourMove(page);
+
+  // One of your games opens in one go, when the engine has answered about it
+  await start(page, { moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], cf: 800 });
+  await waitYourMove(page);
+  await page.click('#resign');
+  await page.click('#resign');
+  await page.waitForSelector('#result:not([hidden])');
+  await start(page, { moves: ['d2d4', 'd7d5'], cf: 800 });
+  await waitYourMove(page);
+  await page.click('#historyBtn');
+  await page.waitForSelector('#historyBox:not([hidden])');
+  await engine.hold();
+  await page.locator('#histList [data-open]').first().click();  // a game is in progress: it asks first
+  await page.locator('#histList [data-open]').first().click();
+  await page.waitForSelector('#historyBox', { state: 'hidden' });
+  assert.deepStrictEqual(await shows(), { moves: 2, status: 'Your move', movable: 16 }, 'the game on the board stays');
+  await engine.release();
+  await waitMoves(page, 4);
+  assert.strictEqual(await page.textContent('#status'), 'TekoEngine wins');
+
+  // Exploring: the legal moves are asked for before the best lines, which take longer
+  await page.waitForFunction(() => document.querySelectorAll('#elines .eline').length === 3, null, { timeout: 20000 });
+  await page.evaluate(() => { window.asked = []; });
+  await sq(page, 'f1').click();
+  await sq(page, 'c4').click();
+  assert.deepStrictEqual(await page.evaluate(() => window.asked), ['state', 'analyse']);
+});
+
 part('premoves', async ({ page }) => {
   // Premoves: while the engine thinks, drag Ng1-f3 to queue it; a right-click cancels it;
   //      queued again by two clicks, it is played as soon as the engine has moved
-  await start(page, { moves: ['a2a3', 'h7h5', 'h2h4', 'a7a5'], color: 'w', level: 'full', defensive: true, flipped: false });
+  const engine = await holdable(page);
+  await start(page, { moves: ['a2a3', 'h7h5', 'h2h4', 'a7a5'], cf: 800 });
   await waitYourMove(page);
+  await engine.hold('think');
   await sq(page, 'b2').click();
   await sq(page, 'b3').click();
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Thinking'));
@@ -409,6 +482,7 @@ part('premoves', async ({ page }) => {
   await sq(page, 'g1').click();
   await sq(page, 'f3').click();
   assert.strictEqual(await page.locator('.sq.pre').count(), 2, 'premove by two clicks');
+  await engine.release();
   await waitMoves(page, 8, 30000);
   await waitYourMove(page, 30000);
   assert.strictEqual(await page.locator('#moves .mv').nth(6).textContent(), 'Nf3', 'the premove was played');

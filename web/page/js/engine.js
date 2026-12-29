@@ -15,6 +15,18 @@ export const call = (cmd, args = {}) => new Promise((resolve, reject) => {
   worker.postMessage({ id, cmd, args });
 });
 
+// What the engine says about a position, named by its moves: the legal moves, the
+// moves so far in SAN, check, how the game ended. Answers are kept, so going back
+// or starting again needs no waiting.
+const known = new Map();
+export const knownState = (key) => known.get(key);
+export async function askState(key) {
+  const st = known.get(key) || await call('state', { moves: key });
+  if (st.ok) known.set(key, st);
+  if (known.size > 500) known.delete(known.keys().next().value);
+  return st;
+}
+
 // Loads the engine; then either ready() or failed(why) is called.
 export function startEngine({ ready, failed }) {
   worker = new Worker(new URL('../engine/engine-worker.js', import.meta.url));

@@ -7,7 +7,7 @@
 import { TekoReview } from './config.js';
 import { S } from './state.js';
 import { sleep } from './ui.js';
-import { call } from './engine.js';
+import { askState, call } from './engine.js';
 import { analysisMode, legal, linesCache, posFresh, posKey, sanList, shownN } from './game.js';
 import { myMistakes, rating, reviewDone, reviewFor, sideOf } from './ratings.js';
 import { moveSound, sound } from './sound.js';
@@ -58,14 +58,15 @@ export async function showBestLine() {
   if (run === S.lineRun && S.alt) { S.alt.auto = false; renderAll(); }
 }
 
-// Works out the legal moves of the position on the board (S.pos).
+// Works out the legal moves of the position on the board (S.pos), then its best
+// lines. The lines take longer, so they are asked for second.
 export async function ensurePos() {
   if (!analysisMode()) return;
+  const key = posKey(), asked = posFresh() ? null : askState(key);
   ensureLines();
-  if (posFresh()) return;
-  const key = posKey();
+  if (!asked) return;
   let st = null;
-  try { st = await call('state', { moves: key }); } catch (e) { st = null; }
+  try { st = await asked; } catch (e) { st = null; }
   if (!st || !st.ok || key !== posKey()) return;
   S.pos = { key, st };
   renderAll();

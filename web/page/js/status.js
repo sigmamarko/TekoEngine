@@ -17,6 +17,7 @@ import { fmtEval } from './panels.js';
 
 const fmtNodes = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Math.max(1, Math.round(n / 1000)) + 'k');
 export function renderStatus() {
+  if (S.ready && !S.failed && !fresh()) return;  // it changes once the engine has answered about this position
   const status = sink(), info = sink(), pv = sink();
   const note = statusBody(status, info, pv);
   put($('status'), status);

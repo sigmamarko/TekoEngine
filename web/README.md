@@ -44,7 +44,7 @@ node tests/web/test_ui.js
 
 ## How it fits together
 
-| | |
+| File | What it is |
 |---|---|
 | `teko_web.cpp` | The engine's functions for the page: legal moves, a move to play, an analysis, a threat. They return JSON. |
 | `page/index.html`, `style.css` | The page and its looks |

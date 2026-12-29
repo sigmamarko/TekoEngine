@@ -6,8 +6,8 @@
 import { FULL_MS, TekoHumanBook } from './config.js';
 import { FILES, isWhite, NAMES, sqIdx, turnAfter } from './chess.js';
 import { newId, S, save } from './state.js';
-import { $, closeModal, motionOff, pieceSvg } from './ui.js';
-import { call } from './engine.js';
+import { $, closeModal, motionOff, pieceSvg, toast } from './ui.js';
+import { askState, call, knownState } from './engine.js';
 import {
   analysisMode, closeKey, engineArgs, fresh, legal, myTurn, over, result, shownBoard, strengthVal
 } from './game.js';
@@ -19,12 +19,16 @@ import { altPlay, ensurePos } from './explore.js';
 import { recordGame } from './history.js';
 import { liveQueue, reopenReview } from './review.js';
 
-// Brings S.st up to date with S.moves (repeats if the game changed meanwhile).
+// Brings S.st up to date with S.moves (repeats if the game changed meanwhile)
+// and draws it: at once if the position is known already.
 export async function refresh() {
   const key = S.moves.join(' ');
-  const st = await call('state', { moves: key });
-  if (key !== S.moves.join(' ')) return refresh();
-  if (!st.ok) { S.moves = []; return refresh(); }
+  let st = knownState(key);
+  if (!st) {
+    st = await askState(key);
+    if (key !== S.moves.join(' ')) return refresh();
+    if (!st.ok) { S.moves = []; return refresh(); }
+  }
   const wasOver = over(), firstLoad = !S.st;
   S.st = st;
   save();
@@ -37,12 +41,20 @@ export async function refresh() {
   if (over()) ensurePos();
 }
 
+// After a change of S.moves by you: the board shows it at once, even if the
+// engine is busy (rating a move, say) and can only answer in a moment.
+function changed() {
+  save();
+  if (!knownState(S.moves.join(' '))) renderAll();
+  return refresh();
+}
+
 // One search, if it is the engine's turn. Returns the move it played (SAN),
 // '' if it did not move, or 'again' if the game changed while it thought.
 async function engineSearch() {
   if (!fresh()) {
     const key = S.moves.join(' ');
-    const st = await call('state', { moves: key });
+    const st = await askState(key);
     if (key !== S.moves.join(' ')) return 'again';
     if (st.ok) S.st = st;
   }
@@ -115,9 +127,9 @@ async function play(uci, viaDrag) {
   S.hint = null;
   if (viaDrag) hand.dropped = uci;
   S.moves.push(uci);
-  save();
-  await refresh();
+  const answered = changed();
   if (mv) moveSound(mv.san);
+  await answered;
   liveQueue();  // rates your move before the engine starts thinking
   engineMove();
 }
@@ -167,13 +179,13 @@ export async function getHint() {
 }
 
 export async function newGame() {
+  opening++;
   dropReview();
   Object.assign(S, { moves: [], sel: null, info: null, evalWhite: null, resigned: '', view: null, hint: null, closed: null, premove: null, gameId: newId() });
   marks.squares.clear();
   marks.arrows.clear();
-  save();
-  await call('newGame');
-  await refresh();
+  call('newGame');  // it answers in order, so nothing has to wait for this
+  await changed();
   engineMove();
 }
 
@@ -183,8 +195,7 @@ export async function takeBack() {
   do S.moves.pop(); while (S.moves.length && turnAfter(S.moves.length) !== S.color);
   dropReview();
   Object.assign(S, { sel: null, info: null, resigned: '', view: null, hint: null, premove: null });
-  save();
-  await refresh();
+  await changed();
   engineMove();
 }
 
@@ -212,18 +223,24 @@ export function setColor(c) {
 }
 
 // Opens a game from the list on the board: finished, to step through,
-// explore, review or retry.
+// explore, review or retry. The game on the board stays until the engine has
+// answered about this one, then they change places in one go.
+let opening = 0;  // counts, so that only what you asked for last is shown
 export async function openGame(g) {
-  dropReview();
+  const me = ++opening;
+  S.reviewRun++;  // stops a review and a best line being played
   S.lineRun++;
+  closeModal($('historyBox'));
+  const st = await askState(g.moves.join(' '));
+  if (me !== opening) return;
+  if (!st.ok) { toast('This game could not be opened'); return; }
+  dropReview();
   Object.assign(S, { moves: g.moves.slice(), color: g.color, resigned: g.resigned || '', gameId: g.id, view: null, sel: null, hint: null,
-                     premove: null, info: null, evalWhite: null, alt: null, pos: null, retry: null, st: null, flipped: g.color === 'b' });
+                     premove: null, info: null, evalWhite: null, pos: null, st, flipped: g.color === 'b' });
   marks.squares.clear();
   marks.arrows.clear();
   save();
-  closeModal($('historyBox'));
-  await call('newGame');
-  await refresh();
+  call('newGame');
   S.closed = closeKey();
   if (g.review && g.review.key === closeKey() && Array.isArray(g.review.plies) && g.review.plies.length === S.moves.length + 1) {
     reopenReview(g.review);

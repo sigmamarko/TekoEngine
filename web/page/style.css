@@ -51,7 +51,7 @@ main{display:grid;grid-template:"play side" auto "about side" 1fr/minmax(0,1fr) 
 aside{grid-area:side;display:grid;gap:14px}
 .about{grid-area:about;container-type:inline-size}
 /* until the script has filled the page (js/main.js) */
-.loading aside,.loading .about,.loading footer{visibility:hidden}
+.loading aside,.loading .about,.loading footer,.loading #evalfill{visibility:hidden}
 .loading .card{animation:none}
 .loading *{transition:none!important}
 .play > #gr{margin-top:6px}

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { S } from './state.js';
-import { startEngine } from './engine.js';
+import { askState, startEngine } from './engine.js';
 import { renderStatus } from './status.js';
 import { renderAll } from './render.js';
 import { ensurePos } from './explore.js';
@@ -29,6 +29,7 @@ startEngine({
       ensurePos();
       liveQueue();
     });
+    askState('');  // the start position, so that New game never has to wait
   },
   failed(why) {
     S.failed = why;
