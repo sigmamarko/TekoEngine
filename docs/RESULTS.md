@@ -430,10 +430,11 @@ nodes a position, the table above) with a Standard (1 million) or Deep
 (2.5 million) pass. A deeper search judges the same moves a little
 differently, so each depth has its own table.
 
-* **Method** (`tools/game_rating.js --rereview` and `--paired`): the games
-  above were reviewed again, then both sides of each game were compared.
-  * Standard: 3 games per strength, 84 pairs.
-  * Deep: 2 games at 7 strengths (400 to 2800), 28 pairs.
+* **Method** (`tools/game_rating.js --rereview` and `--paired`): 42 of the 168
+  games above were reviewed again, and both sides of each game were compared with
+  their quick review.
+  * Standard: all 42 games, 3 at each of the 14 strengths, which gives 84 pairs.
+  * Deep: 14 of them, 2 at each of 7 strengths (400 to 2800), which gives 28 pairs.
 * **The table:** the quick table, shifted by a straight-line fit of the
   accuracy change over Elo (the pairs are few at each strength).
 
@@ -442,8 +443,8 @@ differently, so each depth has its own table.
 | Standard | 84 | −0.59 | −0.19 |
 | Deep | 28 | −0.70 | −0.15 |
 
-* **Small changes:** about 0.6 to 0.9 accuracy points, or 30 to 60 Elo of
-  game rating in the middle of the scale.
+* **Small changes:** the fitted shift runs from −0.35 accuracy points at 400 Elo to
+  −0.84 at 3000 for Standard, and from −0.52 to −0.91 for Deep.
 * **Single strengths are noisy:** one ranged from +0.6 to −2.5. The
   straight-line fit smooths them.
 

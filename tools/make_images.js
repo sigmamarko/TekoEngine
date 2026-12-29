@@ -64,7 +64,7 @@ const serve = () => new Promise((ok) => {
       <img src="data:image/png;base64,${board}" style="width:560px;flex:none;border-radius:14px;box-shadow:0 18px 40px #0007">
       <div><style>svg{width:92px;height:92px;margin:0 0 14px -10px;display:block}</style>${sign}
       <h1 style="font:800 64px/1.05 Archivo;letter-spacing:-.01em;font-stretch:125%">TekoEngine</h1>
-      <p style="margin:22px 0 0;font-weight:600;font-size:31px;line-height:1.3;text-wrap:balance">A chess engine built to be hard to beat</p>
+      <p style="margin:22px 0 0;font-weight:600;font-size:31px;line-height:1.3;text-wrap:balance">The chess engine that plays not to lose</p>
       <p style="margin:16px 0 0;opacity:.85;text-wrap:balance">Play it free in your browser at any strength, then review your game.</p></div>`, path.join(PAGE, 'preview.jpg'));
   })();
 

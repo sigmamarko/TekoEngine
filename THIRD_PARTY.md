@@ -84,8 +84,10 @@ licence, Copyright (c) Harijs Deksnis). `tools/make_openings.py` converts it.
 * `tests/data/defense_suite.epd`: positions from games that Stockfish 16 played
   against itself, starting from UHO openings.
 
-`tools/fetch_assets.sh` downloads more test material (opening books, endgame
-tables, Stockfish as an opponent). None of it is part of TekoEngine.
+`tools/fetch_assets.sh` downloads more test material: opening books, endgame
+tables from [python-chess](https://github.com/niklasf/python-chess), and Stockfish 16
+as an opponent and to score positions. The Python tests and tools use python-chess
+too. None of this is part of TekoEngine.
 
 ## In the browser version
 

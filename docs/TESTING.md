@@ -1,17 +1,39 @@
 # Testing TekoEngine
 
-## Correctness (run on every change, also in CI)
+GitHub runs the correctness tests and the page's tests on every change.
+
+* [Correctness](#correctness)
+* [The browser page](#the-browser-page)
+* [Matches](#matches)
+* [Only-move defence suite](#only-move-defence-suite)
+* [Tuning the evaluation](#tuning-the-evaluation)
+* [The full evaluation battery](#the-full-evaluation-battery)
+
+## Correctness
+
+The Python tests need python-chess and pytest. Some tests also use Stockfish and the
+endgame tables, and are left out when those are missing:
 
 ```bash
-ctest --test-dir build --output-on-failure -LE slow
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+```bash
+tools/fetch_assets.sh
+```
+
+Then build ([README](../README.md#build-it-yourself)) and run the tests:
+
+```bash
+ctest --test-dir build --output-on-failure -j4 -LE slow
 ```
 
 ```bash
 ctest --test-dir build --output-on-failure -L slow
 ```
 
-The first command runs the fast suite. The second adds the slow checks: deep
-perft and the exhaustive KPK bitbase check.
+The first command runs the fast suite, the second the slow checks: deep perft and
+the exhaustive KPK bitbase check.
 
 | Test | What it checks |
 |---|---|
@@ -22,10 +44,27 @@ perft and the exhaustive KPK bitbase check.
 | `test_movegen_fuzz.py` | 100,000 random positions: legal move lists identical to python-chess; perft(3) agreement |
 | `test_uci.py` | Mates in 1-3 found with the exact distance, `movetime` respected, no time forfeit on a 2-second clock, stop/infinite, ponder, no-legal-move positions |
 | `test_book.py` | Every book line legal; every line ends no worse than −0.50 for the book side (Stockfish depth 16) |
+| `test_repo.py` | Every source file names its licence; every link between the documents leads somewhere |
 | `test_tablebases.py` | Holds drawn KRvKB/KRvKN/KQvKQ endings against Stockfish; longest resistance (maximal DTZ) in lost KQvKR endings |
 
-The `TEKO_SANITIZE=ON` build runs the unit tests under AddressSanitizer and
+`build/teko bench` searches a fixed set of positions. It must report **938465** nodes
+on every computer. A change that is not meant to alter the play keeps that number.
+
+A build with `-DTEKO_SANITIZE=ON` runs the unit tests under AddressSanitizer and
 UndefinedBehaviorSanitizer.
+
+## The browser page
+
+[web/README.md](../web/README.md) says how to build and serve the page, and how to
+start these tests.
+
+* `tests/web/test_node.js` checks the engine as the page uses it: legal moves, book,
+  strength levels, the review's ratings and explanations, the human opening book.
+* `tests/web/test_ui.js` opens the page in a headless browser and plays: moving,
+  premoves, hints, resigning, the whole review, retrying mistakes, exploring, your
+  games, the looks, phones, and saved games from earlier versions. It also checks that
+  nothing on the page jumps while it loads on a slow connection. Its parts run side by
+  side; a third argument picks parts by name.
 
 ## Matches
 

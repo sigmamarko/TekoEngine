@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How the page works
+    url: https://github.com/sigmamarko/TekoEngine/blob/main/docs/PLAYING.md
+    about: Every button and setting explained
+  - name: Setting it up in a chess program
+    url: https://github.com/sigmamarko/TekoEngine/blob/main/docs/UCI.md
+    about: The first start, the options, and endgame tables

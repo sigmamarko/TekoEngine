@@ -1,3 +1,8 @@
+# Checks every change: builds, tests, and the browser version.
+#
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 name: CI
 
 on:

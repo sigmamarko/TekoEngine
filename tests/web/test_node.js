@@ -161,6 +161,11 @@ createTeko({ wasmBinary }).then((M) => {
   const html = fs.readFileSync(path.join(WEB, 'page', 'index.html'), 'utf8');
   const preloads = [...html.matchAll(/<link rel="modulepreload" href="js\/([^"]+)">/g)].map((x) => x[1]);
   assert.deepStrictEqual([...preloads, 'main.js'].sort(), fs.readdirSync(path.join(WEB, 'page', 'js')).sort(), 'index.html preloads every script');
+  // in an order in which each one needs only those before it
+  [...preloads, 'main.js'].forEach((name, k, all) => {
+    const needs = [...fs.readFileSync(path.join(WEB, 'page', 'js', name), 'utf8').matchAll(/from '\.\/([^']+)'/g)].map((x) => x[1]);
+    for (const n of needs) assert.ok(all.indexOf(n) >= 0 && all.indexOf(n) < k, `${name} needs ${n}, which comes later`);
+  });
   // and its icon is the sign that the page draws
   const icon = fs.readFileSync(path.join(WEB, 'page', 'icon.svg'), 'utf8').match(/<path .*(?=<\/svg>)/)[0];
   assert.ok(html.includes(icon), 'icon.svg shows the sign in index.html');

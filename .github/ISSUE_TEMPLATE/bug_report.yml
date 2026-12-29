@@ -1,0 +1,32 @@
+name: Something doesn't work
+description: Report a bug in the page or the engine
+labels: [bug]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - On the page, in a browser
+        - In a chess program (UCI)
+        - While building or testing it
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: Black could castle, but the page didn't let me.
+    validations:
+      required: true
+  - type: textarea
+    id: game
+    attributes:
+      label: The game or position
+      description: On the page, "Copy PGN" copies the game. A FEN is fine too.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Your browser or chess program, and your device
+      placeholder: Firefox on Android, or Cute Chess on Windows 11 with TekoEngine 1.0
