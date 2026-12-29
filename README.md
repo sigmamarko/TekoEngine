@@ -590,10 +590,16 @@ Rebuild afterwards.
   * test with 5-6 piece tables;
   * add a neural-network (NNUE) evaluation, which would be the biggest
     strength gain.
-* TekoEngine itself has no licence file yet. Choose one before publishing.
 
 ## Credits and licences
 
+TekoEngine is free software under the [GNU General Public License](LICENSE),
+version 3 or any later version. [THIRD_PARTY.md](THIRD_PARTY.md) has the full
+list of the work it builds on.
+
+* **Stockfish:** parts of the engine are based on
+  [Stockfish](https://github.com/official-stockfish/Stockfish) (GPL), in places
+  line for line. The files say so in their first lines.
 * **Starting piece-square values:** PeSTO by Ronald Friederich (Chess
   Programming Wiki).
 * **Syzygy probing:** [Fathom](https://github.com/jdart1/Fathom), MIT

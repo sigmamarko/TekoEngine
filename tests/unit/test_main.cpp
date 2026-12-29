@@ -3,6 +3,10 @@
 //   teko_tests --skip-slow     run fast tests only
 //   teko_tests --only-slow     run slow tests only
 //   teko_tests <substring>     run tests whose name contains <substring>
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <chrono>
 #include <cstring>
 

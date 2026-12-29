@@ -1,6 +1,10 @@
 // Runs TekoEngine (WebAssembly, web/build.sh) off the page's main thread.
 // Messages in:  {id, cmd: 'state' | 'think' | 'analyse' | 'threat' | 'newGame', args}
 // Messages out: {type: 'ready', version} once, then {id, result} or {id, error}
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 importScripts('teko.js');
 
 let api = null;

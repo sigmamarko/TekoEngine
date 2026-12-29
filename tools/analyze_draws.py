@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Checks drawn games for missed wins: for every draw by repetition or the
 50-move rule, Stockfish evaluates the position a few plies before the end. A
 draw where one side was clearly better shows who gave the advantage away.

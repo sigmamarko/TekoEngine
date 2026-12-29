@@ -14,6 +14,12 @@
 //   * mate-threat extension when a null move search shows we would be mated;
 //   * quiet checks at the first quiescence ply, so mating attacks are seen;
 //   * panic time when the score drops between iterations.
+//
+// Copyright (C) 2026 sigmamarko
+// Parts based on Stockfish, Copyright (C) 2004-2021 The Stockfish developers
+// (see THIRD_PARTY.md)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "search.h"
 
 #include <algorithm>

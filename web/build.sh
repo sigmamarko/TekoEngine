@@ -3,6 +3,7 @@
 # web server (e.g. `python3 -m http.server -d web/dist`):
 #   everything in web/page/   the page, as it is
 #   engine/teko.js, .wasm     the engine compiled to WebAssembly (single-threaded)
+#   LICENSE.txt, THIRD_PARTY.txt   the licence, and the notices of the work it builds on
 # Requires Emscripten (e.g. `sudo apt-get install emscripten`).
 #
 # Copyright (C) 2026 sigmamarko
@@ -34,7 +35,16 @@ printf '%s\0' "${SOURCES[@]}" | xargs -0 -P "$(getconf _NPROCESSORS_ONLN)" -I{} 
 
 rm -rf "$OUT"
 cp -R "$ROOT/web/page" "$OUT"
-em++ -O3 "${OBJECTS[@]}" -o "$OUT/engine/teko.js" \
+cp "$ROOT/LICENSE" "$OUT/LICENSE.txt"
+cp "$ROOT/THIRD_PARTY.md" "$OUT/THIRD_PARTY.txt"
+cat > "$TMP/notice.js" <<'JS'
+// TekoEngine, compiled to WebAssembly.
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Source code: https://github.com/sigmamarko/TekoEngine
+// Contains code of Stockfish, Emscripten, musl and LLVM: see THIRD_PARTY.txt.
+JS
+em++ -O3 "${OBJECTS[@]}" -o "$OUT/engine/teko.js" --extern-pre-js "$TMP/notice.js" \
   -sMODULARIZE=1 -sEXPORT_NAME=createTeko -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sTOTAL_STACK=16777216 \
   -sDYNAMIC_EXECUTION=0 \

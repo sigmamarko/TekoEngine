@@ -1,5 +1,11 @@
 // TekoEngine - a defensive chess engine
 // types.h: basic types, squares, pieces, moves, values and packed scores.
+//
+// Copyright (C) 2026 sigmamarko
+// Parts based on Stockfish, Copyright (C) 2004-2021 The Stockfish developers
+// (see THIRD_PARTY.md)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include <cassert>

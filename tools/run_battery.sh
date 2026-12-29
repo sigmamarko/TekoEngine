@@ -6,6 +6,10 @@
 # Environment: CONC (parallel games, default 4), TC (default 10+0.1),
 # OPP (Stockfish UCI_Elo of the opponent in the defence tests, default 3000),
 # STAGES (space-separated subset of: ladder h2h balanced uho endgame suite ablation).
+#
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 set -u
 cd "$(dirname "$0")/.."
 

@@ -12,6 +12,10 @@
 //   node tools/human_feel.js --levels 100,70,40 --out runs/human/a.json
 //   node tools/human_feel.js --levels 20,10,0 --known runs/human/a.json,... --out runs/human/low.json
 // Each run writes {level: {elo, lo, hi, opponent, result}} as it goes.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 const fs = require('fs');
 const path = require('path');
 

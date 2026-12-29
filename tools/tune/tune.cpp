@@ -12,6 +12,10 @@
 // Data lines: "<fen> | <result 1.0/0.5/0.0 white's view> | <score cp white's view> [| <label score>]"
 // When a fourth field is present (e.g. a Stockfish score) it is used as the
 // score label instead of the third.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -169,7 +173,10 @@ void write_params(const std::string& path) {
     std::ofstream out(path);
     out << "// TekoEngine evaluation weights (mg, eg) in the order of TEKO_EVAL_PARAMS.\n"
         << "// Initial material/PSQT values: PeSTO (Ronald Friederich, Chess Programming Wiki).\n"
-        << "// This file is rewritten by tools/tune (teko-tune).\n";
+        << "// This file is rewritten by tools/tune (teko-tune).\n"
+        << "//\n"
+        << "// Copyright (C) 2026 sigmamarko\n"
+        << "// SPDX-License-Identifier: GPL-3.0-or-later\n";
     for (int t = 0; t < ParamTableSize; ++t) {
         const ParamInfo& pi = ParamTable[t];
         out << "// " << pi.name << "\n";

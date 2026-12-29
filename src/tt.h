@@ -3,6 +3,12 @@
 // Each entry stores its key XOR-ed with its data, so that a torn write by a
 // concurrent thread shows up as a key mismatch (a miss) instead of returning
 // a corrupted entry.
+//
+// Copyright (C) 2026 sigmamarko
+// Parts based on Stockfish, Copyright (C) 2004-2021 The Stockfish developers
+// (see THIRD_PARTY.md)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include <cstddef>

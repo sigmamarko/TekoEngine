@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Selects test positions by Stockfish evaluation.
 
 Writes the positions of an EPD file in which the side to move stands between

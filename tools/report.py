@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Summarises the JSON results of tools/run_battery.sh as Markdown tables.
 
   tools/report.py runs/final > runs/final/summary.md

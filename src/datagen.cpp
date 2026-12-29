@@ -7,6 +7,10 @@
 // plies. Quiet positions (not in check, best move not a capture/promotion,
 // |score| below 15 pawns) are written as
 //     <fen> | <result from white's view: 1.0 / 0.5 / 0.0> | <score, white's view>
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <fstream>
 #include <sstream>
 #include <string>

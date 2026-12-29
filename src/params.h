@@ -1,6 +1,10 @@
 // TekoEngine - params.h: every tunable evaluation weight lives in one flat
 // table of packed (middlegame, endgame) scores so that the Texel tuner can
 // read, trace and rewrite all of them generically.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include "types.h"

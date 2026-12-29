@@ -10,6 +10,10 @@
 // a hand-made estimate). Positions are looked up by their board and side to
 // move, so transpositions meet. A level plays from the book only in its first
 // plies: 2 for the weakest, up to 14 for the strongest (depthFor).
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./review-core.js'));
   else root.TekoHumanBook = factory(root.TekoReview);

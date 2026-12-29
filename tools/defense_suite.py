@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The "only-move defence" benchmark.
 
   generate   mines positions where the side to move is under pressure and

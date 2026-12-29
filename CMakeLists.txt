@@ -1,3 +1,8 @@
+# TekoEngine: the engine, the tuner of its evaluation, and the tests.
+#
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 cmake_minimum_required(VERSION 3.16)
 project(TekoEngine VERSION 1.0 LANGUAGES C CXX)
 

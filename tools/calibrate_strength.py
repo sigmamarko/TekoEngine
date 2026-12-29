@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Measures the playing strength of TekoEngine's Skill settings (strength limit).
 
 Each Skill value, strongest first, plays two matches from balanced openings

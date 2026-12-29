@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Generates and labels training data for the Texel tuner.
 
   tools/gen_tuning_data.py selfplay --games 18000 --procs 4 --nodes 5000 --out data/selfplay

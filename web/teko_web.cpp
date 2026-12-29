@@ -13,6 +13,10 @@
 //   teko_new_game()    forget the hash table and histories
 // The build is single-threaded (TEKO_SINGLE_THREAD): a search runs to the end
 // inside teko_think, so the page calls it from a Web Worker.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <emscripten/emscripten.h>
 
 #include <algorithm>

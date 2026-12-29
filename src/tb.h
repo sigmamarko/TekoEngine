@@ -3,6 +3,10 @@
 // Perfect endgame knowledge is the strongest defensive tool there is: with
 // tables available the engine never misjudges a drawn ending it can steer
 // into, and in a lost ending it plays the move that resists longest.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include <string>

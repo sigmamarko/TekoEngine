@@ -21,6 +21,10 @@
 // larger node budget, and the table shifted by the accuracy change on each pair:
 //   node tools/game_rating.js --rereview runs/rating/a.jsonl,... --nodes 1000000 --per-elo 3 --elos 400,600 --out runs/rating-1m/a.jsonl
 //   node tools/game_rating.js --paired runs/rating/*.jsonl --vs runs/rating-1m/*.jsonl
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 const fs = require('fs');
 const path = require('path');
 

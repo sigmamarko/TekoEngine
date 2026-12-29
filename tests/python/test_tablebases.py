@@ -1,3 +1,5 @@
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tablebase defence tests (need the 3-4 piece Syzygy tables in assets/syzygy).
 
 1. In drawn KRvKB / KRvKN / KQvKQ endings TekoEngine, as the defender, never

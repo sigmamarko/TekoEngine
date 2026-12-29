@@ -1,3 +1,5 @@
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Differential test: TekoEngine's legal move generator against python-chess.
 
 Random games are played with a bias towards captures, checks, promotions,

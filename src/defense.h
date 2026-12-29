@@ -4,6 +4,10 @@
 // switched off and measured on its own. DefensiveMode=false turns the whole
 // layer off at once; the result is the "neutral twin" used as the baseline in
 // the tests.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include "types.h"

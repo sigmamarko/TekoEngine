@@ -1,4 +1,8 @@
 // TekoEngine - minimal unit test framework.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include <functional>

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """UCI protocol conformance tests driven by python-chess."""
 import time
 

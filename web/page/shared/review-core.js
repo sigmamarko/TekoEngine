@@ -8,6 +8,10 @@
 // where `second` = {cp, mate} is the second-best move's score, if any; the
 // last position of a game decided on the board has `term` instead:
 //   'checkmate' or 'draw'.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 (function (root) {
   'use strict';
 

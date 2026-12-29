@@ -1,4 +1,10 @@
 // TekoEngine - uci.cpp: UCI protocol, options and debugging commands.
+//
+// Copyright (C) 2026 sigmamarko
+// Parts based on Stockfish, Copyright (C) 2004-2021 The Stockfish developers
+// (see THIRD_PARTY.md)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "uci.h"
 
 #include <algorithm>
@@ -273,7 +279,7 @@ bool handle_command(Position& pos, const std::string& line) {
     if (token == "quit") return false;
     if (token == "uci") {
         sync_println(std::string("id name ") + engine_name() + " " + engine_version());
-        sync_println("id author TekoEngine authors");
+        sync_println("id author sigmamarko (parts based on Stockfish)");
         print_options();
         sync_println("uciok");
     } else if (token == "isready")

@@ -4,6 +4,12 @@
 // up to the maximum when the best move is unstable or, with the defensive
 // "panic time" option, when the score is dropping. A configurable move
 // overhead keeps the engine from losing on time.
+//
+// Copyright (C) 2026 sigmamarko
+// Parts based on Stockfish, Copyright (C) 2004-2021 The Stockfish developers
+// (see THIRD_PARTY.md)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "timeman.h"
 
 #include <algorithm>

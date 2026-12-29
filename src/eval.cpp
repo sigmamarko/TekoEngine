@@ -7,6 +7,12 @@
 //      threats, passed pawns and mobility count more than their mirror terms;
 //   2. draw-aware scoring: e' = DV + (e - DV) * (1 - alpha * D), pulling the
 //      score towards the engine's draw value in drawish positions.
+//
+// Copyright (C) 2026 sigmamarko
+// Parts based on Stockfish, Copyright (C) 2004-2021 The Stockfish developers
+// (see THIRD_PARTY.md)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "eval.h"
 
 #include <algorithm>

@@ -1,3 +1,8 @@
+/* The look of the TekoEngine page.
+
+   Copyright (C) 2026 sigmamarko
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
 :root{color-scheme:light dark;--bg:light-dark(#184b36,#0b2018);--glow:light-dark(#24694b,#163b2b);--panel:light-dark(#1e5c43,#123326);--panel2:light-dark(#286b50,#1a4434);--well:rgba(0,0,0,.16);--ink:#f3f6ee;--muted:light-dark(#cfe0d4,#a2bcac);--line:rgba(255,255,255,.15);--light:#eef0d1;--dark:#6f9a5c;--accent:#ff8a5c;--accent-ink:#2a120a;--gold:#ffd24d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* board colours: squares, last move, selection, coordinates, move dots */
@@ -301,6 +306,9 @@ aside{display:grid;gap:14px}
 .fact b{display:block;font:800 clamp(28px,3.4vw,36px)/1.05 Archivo,sans-serif;font-stretch:112%;color:var(--accent);margin-bottom:6px}
 .fact span{color:var(--muted);font-size:15px}
 footer{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font-size:14px}
+footer p{margin:0 0 4px}
+footer a{color:inherit;text-underline-offset:2px}
+footer a:hover{color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:#0b1d15;color:var(--ink);padding:10px 16px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-weight:600;font-size:15px;animation:pop .2s ease-out}
 .modal{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:rgba(5,15,10,.6);padding:16px}
 .modal .card{width:min(520px,100%)}

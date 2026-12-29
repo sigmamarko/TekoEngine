@@ -1,3 +1,5 @@
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Opening book tests: every line is legal, the engine plays book moves, and
 every line ends in a position that is acceptable for the book side."""
 import os

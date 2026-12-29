@@ -1,3 +1,5 @@
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Shared fixtures for the TekoEngine Python test-suite.
 
 The engine binary is taken from the TEKO_BIN environment variable (set by

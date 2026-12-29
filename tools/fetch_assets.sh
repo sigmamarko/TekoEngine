@@ -4,6 +4,10 @@
 #   - the 3-4 piece Syzygy tablebases (from python-chess's test data)
 #   - Stockfish (opponent for testing), via apt when running as root
 # Usage: tools/fetch_assets.sh [--no-syzygy] [--no-stockfish]
+#
+# Copyright (C) 2026 sigmamarko
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

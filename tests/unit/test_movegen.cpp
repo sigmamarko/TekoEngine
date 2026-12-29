@@ -1,4 +1,8 @@
 // TekoEngine - move generation, make/unmake and FEN tests.
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "movegen.h"
 #include "position.h"
 #include "test.h"

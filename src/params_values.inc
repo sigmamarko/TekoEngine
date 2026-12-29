@@ -1,6 +1,9 @@
 // TekoEngine evaluation weights (mg, eg) in the order of TEKO_EVAL_PARAMS.
 // Initial material/PSQT values: PeSTO (Ronald Friederich, Chess Programming Wiki).
 // This file is rewritten by tools/tune (teko-tune).
+//
+// Copyright (C) 2026 sigmamarko
+// SPDX-License-Identifier: GPL-3.0-or-later
 // PieceValue
     S(72, 93), S(334, 331), S(337, 359), S(462, 598), S(1007, 1073), S(0, 0),
 // PSQT
